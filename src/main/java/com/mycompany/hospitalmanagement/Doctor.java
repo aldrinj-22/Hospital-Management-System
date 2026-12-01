@@ -1,11 +1,8 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
- */
 package com.mycompany.hospitalmanagement;
 
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.sql.SQLException;
 import java.util.LinkedList;
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
@@ -17,6 +14,7 @@ public class Doctor extends JFrame implements ActionListener {
     private JScrollPane scrollPane;
 
     private LinkedList<String[]> linkedList;
+    private final DoctorsDB doctorRepository = new DoctorsDB();
 
     private JLabel name, id, specialty, patientid, title;
 
@@ -121,6 +119,26 @@ public class Doctor extends JFrame implements ActionListener {
                 }
             }
         });
+
+        loadDoctorsFromDb();
+    }
+
+    private void loadDoctorsFromDb() {
+        try {
+            linkedList.clear();
+            model.setRowCount(0);
+            for (String[] row : doctorRepository.getAllDoctors()) {
+                linkedList.add(row);
+                model.addRow(row);
+            }
+        } catch (SQLException ex) {
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Failed to load doctors: " + ex.getMessage(),
+                    "Database Error",
+                    JOptionPane.ERROR_MESSAGE
+            );
+        }
     }
 
     @Override
@@ -144,39 +162,47 @@ public class Doctor extends JFrame implements ActionListener {
                 );
 
             } else {
+                try {
+                    int docId = Integer.parseInt(doctorID);
+                    int patId = Integer.parseInt(patientID);
 
-                // Check duplicate Doctor ID
-                boolean duplicate = false;
-
-                for (String[] doctor : linkedList) {
-                    if (doctor[1].equals(doctorID)) {
-                        duplicate = true;
-                        break;
+                    if (docId <= 0 || patId <= 0) {
+                        JOptionPane.showMessageDialog(
+                                this,
+                                "Doctor ID and Patient ID must be greater than zero!",
+                                "Input Error",
+                                JOptionPane.ERROR_MESSAGE
+                        );
+                        return;
                     }
-                }
 
-                if (duplicate) {
+                    if (doctorRepository.idExists(docId, null)) {
+                        JOptionPane.showMessageDialog(
+                                this,
+                                "Doctor ID already exists.",
+                                "Input Error",
+                                JOptionPane.ERROR_MESSAGE
+                        );
+                    } else {
+                        doctorRepository.addDoctor(doctorName, docId, doctorSpecialty, patId);
+                        loadDoctorsFromDb();
+                        clearFields();
+                    }
 
+                } catch (NumberFormatException ex) {
                     JOptionPane.showMessageDialog(
                             this,
-                            "Doctor ID already exists.",
+                            "Doctor ID and Patient ID must be numbers!",
                             "Input Error",
                             JOptionPane.ERROR_MESSAGE
                     );
-
-                } else {
-
-                    String[] doctor = {
-                        doctorName,
-                        doctorID,
-                        doctorSpecialty,
-                        patientID
-                    };
-
-                    linkedList.add(doctor);
-                    model.addRow(doctor);
-
-                    clearFields();
+                } catch (SQLException ex) {
+                    JOptionPane.showMessageDialog(
+                            this,
+                            "Database error: " + ex.getMessage(),
+                            "Database Error",
+                            JOptionPane.ERROR_MESSAGE
+                    );
                 }
             }
 
@@ -185,9 +211,19 @@ public class Doctor extends JFrame implements ActionListener {
             int row = table.getSelectedRow();
 
             if (row != -1) {
-                linkedList.remove(row);
-                model.removeRow(row);
-                clearFields();
+                try {
+                    int docId = Integer.parseInt(model.getValueAt(row, 1).toString());
+                    doctorRepository.deleteDoctor(docId);
+                    loadDoctorsFromDb();
+                    clearFields();
+                } catch (SQLException ex) {
+                    JOptionPane.showMessageDialog(
+                            this,
+                            "Database error: " + ex.getMessage(),
+                            "Database Error",
+                            JOptionPane.ERROR_MESSAGE
+                    );
+                }
             } else {
                 JOptionPane.showMessageDialog(
                         this,
@@ -219,21 +255,50 @@ public class Doctor extends JFrame implements ActionListener {
                     );
 
                 } else {
+                    try {
+                        int newDocId = Integer.parseInt(doctorID);
+                        int patId = Integer.parseInt(patientID);
+                        int oldDocId = Integer.parseInt(model.getValueAt(row, 1).toString());
 
-                    String[] doctor = {
-                        doctorName,
-                        doctorID,
-                        doctorSpecialty,
-                        patientID
-                    };
+                        if (newDocId <= 0 || patId <= 0) {
+                            JOptionPane.showMessageDialog(
+                                    this,
+                                    "Doctor ID and Patient ID must be greater than zero!",
+                                    "Input Error",
+                                    JOptionPane.ERROR_MESSAGE
+                            );
+                            return;
+                        }
 
-                    linkedList.set(row, doctor);
+                        if (doctorRepository.idExists(newDocId, oldDocId)) {
+                            JOptionPane.showMessageDialog(
+                                    this,
+                                    "Doctor ID already exists.",
+                                    "Input Error",
+                                    JOptionPane.ERROR_MESSAGE
+                            );
+                            return;
+                        }
 
-                    for (int i = 0; i < doctor.length; i++) {
-                        model.setValueAt(doctor[i], row, i);
+                        doctorRepository.updateDoctor(doctorName, newDocId, doctorSpecialty, patId, oldDocId);
+                        loadDoctorsFromDb();
+                        clearFields();
+
+                    } catch (NumberFormatException ex) {
+                        JOptionPane.showMessageDialog(
+                                this,
+                                "Doctor ID and Patient ID must be numbers!",
+                                "Input Error",
+                                JOptionPane.ERROR_MESSAGE
+                        );
+                    } catch (SQLException ex) {
+                        JOptionPane.showMessageDialog(
+                                this,
+                                "Database error: " + ex.getMessage(),
+                                "Database Error",
+                                JOptionPane.ERROR_MESSAGE
+                        );
                     }
-
-                    clearFields();
                 }
 
             } else {
@@ -282,8 +347,8 @@ public class Doctor extends JFrame implements ActionListener {
             }
 
         } else if (e.getSource() == back) {
-            dispose(); // Closes the current Doctor window
-            
+            dispose();
+
             // Uncomment the line below if you want to return to your Main Menu window:
             // new MainMenu().setVisible(true);
         }

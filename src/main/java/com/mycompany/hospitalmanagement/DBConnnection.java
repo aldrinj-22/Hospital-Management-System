@@ -1,22 +1,16 @@
 package com.mycompany.hospitalmanagement;
 
-import java.sql.*;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.SQLException;
 
 public class DBConnnection {
-    private static final String URL = "jdbc:mysql://localhost:3306/";
-    private static final String user = "root";
-    private static final String pass = "";
-    
-    public static Connection getConnection(){
-        try{
-           Connection conn = DriverManager.getConnection(URL, user, pass);
-            System.out.println("Database Connected!");
-            return conn;
-            
-        }catch(SQLException e){
-            System.out.println("Database Connecetion Failed!");
-            e.printStackTrace();
-        }
-        return null;
+    private static final String URL =
+        "jdbc:mysql://localhost:3306/hospital?useSSL=false&serverTimezone=UTC";
+    private static final String USER = "root";
+    private static final String PASSWORD = "";
+
+    public static Connection getConnection() throws SQLException {
+        return DriverManager.getConnection(URL, USER, PASSWORD);
     }
 }

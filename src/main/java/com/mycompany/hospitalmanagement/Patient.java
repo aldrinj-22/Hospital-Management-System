@@ -1,11 +1,9 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
- */
+
 package com.mycompany.hospitalmanagement;
 
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.sql.SQLException;
 import java.util.LinkedList;
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
@@ -17,6 +15,7 @@ public class Patient extends JFrame implements ActionListener {
     private JScrollPane scrollPane;
 
     private LinkedList<String[]> linkedList;
+    private final PatientDB patientRepository = new PatientDB();
 
     private JLabel title, lblId, lblName, lblAge, lblHistory;
     private JTextField txtId, txtName, txtAge, txtHistory;
@@ -41,8 +40,8 @@ public class Patient extends JFrame implements ActionListener {
         add(lblId);
 
         lblName = new JLabel("Name:");
-        txtName.setBounds(50, 110, 130, 20);
-        add(txtName);
+        lblName.setBounds(50, 110, 130, 20);
+        add(lblName);
 
         lblAge = new JLabel("Age:");
         lblAge.setBounds(50, 150, 130, 20);
@@ -97,7 +96,7 @@ public class Patient extends JFrame implements ActionListener {
                 return false;
             }
         };
-        
+
         table = new JTable(model);
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
 
@@ -126,6 +125,26 @@ public class Patient extends JFrame implements ActionListener {
                 }
             }
         });
+
+        loadPatientsFromDb();
+    }
+
+    private void loadPatientsFromDb() {
+        try {
+            linkedList.clear();
+            model.setRowCount(0);
+            for (String[] row : patientRepository.getAllPatients()) {
+                linkedList.add(row);
+                model.addRow(row);
+            }
+        } catch (SQLException ex) {
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Failed to load patients: " + ex.getMessage(),
+                    "Database Error",
+                    JOptionPane.ERROR_MESSAGE
+            );
+        }
     }
 
     @Override
@@ -138,7 +157,7 @@ public class Patient extends JFrame implements ActionListener {
             String patientAge = txtAge.getText().trim();
             String patientHistory = txtHistory.getText().trim();
 
-            if (patientID.isEmpty() || patientName.isEmpty() 
+            if (patientID.isEmpty() || patientName.isEmpty()
                     || patientAge.isEmpty() || patientHistory.isEmpty()) {
 
                 JOptionPane.showMessageDialog(
@@ -147,7 +166,6 @@ public class Patient extends JFrame implements ActionListener {
                         "Input Error",
                         JOptionPane.ERROR_MESSAGE
                 );
-
             } else {
                 try {
                     int id = Integer.parseInt(patientID);
@@ -163,16 +181,7 @@ public class Patient extends JFrame implements ActionListener {
                         return;
                     }
 
-                    // Check duplicate Patient ID
-                    boolean duplicate = false;
-                    for (String[] patient : linkedList) {
-                        if (patient[0].equals(patientID)) {
-                            duplicate = true;
-                            break;
-                        }
-                    }
-
-                    if (duplicate) {
+                    if (patientRepository.idExists(id, null)) {
                         JOptionPane.showMessageDialog(
                                 this,
                                 "Patient ID already exists.",
@@ -180,16 +189,8 @@ public class Patient extends JFrame implements ActionListener {
                                 JOptionPane.ERROR_MESSAGE
                         );
                     } else {
-                        String[] patient = {
-                            patientID,
-                            patientName,
-                            patientAge,
-                            patientHistory
-                        };
-
-                        linkedList.add(patient);
-                        model.addRow(patient);
-
+                        patientRepository.addPatient(id, patientName, age, patientHistory);
+                        loadPatientsFromDb();
                         JOptionPane.showMessageDialog(
                                 this,
                                 "Patient added successfully!"
@@ -202,6 +203,13 @@ public class Patient extends JFrame implements ActionListener {
                             this,
                             "Patient ID and Age must be numbers!",
                             "Input Error",
+                            JOptionPane.ERROR_MESSAGE
+                    );
+                } catch (SQLException ex) {
+                    JOptionPane.showMessageDialog(
+                            this,
+                            "Database error: " + ex.getMessage(),
+                            "Database Error",
                             JOptionPane.ERROR_MESSAGE
                     );
                 }
@@ -220,13 +228,23 @@ public class Patient extends JFrame implements ActionListener {
                 );
 
                 if (confirm == JOptionPane.YES_OPTION) {
-                    linkedList.remove(row);
-                    model.removeRow(row);
-                    clearFields();
-                    JOptionPane.showMessageDialog(
-                            this,
-                            "Patient deleted successfully!"
-                    );
+                    try {
+                        int id = Integer.parseInt(model.getValueAt(row, 0).toString());
+                        patientRepository.deletePatient(id);
+                        loadPatientsFromDb();
+                        clearFields();
+                        JOptionPane.showMessageDialog(
+                                this,
+                                "Patient deleted successfully!"
+                        );
+                    } catch (SQLException ex) {
+                        JOptionPane.showMessageDialog(
+                                this,
+                                "Database error: " + ex.getMessage(),
+                                "Database Error",
+                                JOptionPane.ERROR_MESSAGE
+                        );
+                    }
                 }
             } else {
                 JOptionPane.showMessageDialog(
@@ -248,7 +266,7 @@ public class Patient extends JFrame implements ActionListener {
                 String patientAge = txtAge.getText().trim();
                 String patientHistory = txtHistory.getText().trim();
 
-                if (patientID.isEmpty() || patientName.isEmpty() 
+                if (patientID.isEmpty() || patientName.isEmpty()
                         || patientAge.isEmpty() || patientHistory.isEmpty()) {
 
                     JOptionPane.showMessageDialog(
@@ -260,10 +278,11 @@ public class Patient extends JFrame implements ActionListener {
 
                 } else {
                     try {
-                        int id = Integer.parseInt(patientID);
+                        int newId = Integer.parseInt(patientID);
                         int age = Integer.parseInt(patientAge);
+                        int oldId = Integer.parseInt(model.getValueAt(row, 0).toString());
 
-                        if (id <= 0 || age <= 0) {
+                        if (newId <= 0 || age <= 0) {
                             JOptionPane.showMessageDialog(
                                     this,
                                     "Patient ID and Age must be greater than zero!",
@@ -273,31 +292,18 @@ public class Patient extends JFrame implements ActionListener {
                             return;
                         }
 
-                        // Check duplicate ID excluding current row
-                        for (int i = 0; i < linkedList.size(); i++) {
-                            if (i != row && linkedList.get(i)[0].equals(patientID)) {
-                                JOptionPane.showMessageDialog(
-                                        this,
-                                        "Patient ID already exists!",
-                                        "Input Error",
-                                        JOptionPane.ERROR_MESSAGE
-                                );
-                                return;
-                            }
+                        if (patientRepository.idExists(newId, oldId)) {
+                            JOptionPane.showMessageDialog(
+                                    this,
+                                    "Patient ID already exists!",
+                                    "Input Error",
+                                    JOptionPane.ERROR_MESSAGE
+                            );
+                            return;
                         }
 
-                        String[] patient = {
-                            patientID,
-                            patientName,
-                            patientAge,
-                            patientHistory
-                        };
-
-                        linkedList.set(row, patient);
-                        for (int i = 0; i < patient.length; i++) {
-                            model.setValueAt(patient[i], row, i);
-                        }
-
+                        patientRepository.updatePatient(newId, patientName, age, patientHistory, oldId);
+                        loadPatientsFromDb();
                         clearFields();
                         JOptionPane.showMessageDialog(
                                 this,
@@ -309,6 +315,13 @@ public class Patient extends JFrame implements ActionListener {
                                 this,
                                 "Patient ID and Age must be numbers!",
                                 "Input Error",
+                                JOptionPane.ERROR_MESSAGE
+                        );
+                    } catch (SQLException ex) {
+                        JOptionPane.showMessageDialog(
+                                this,
+                                "Database error: " + ex.getMessage(),
+                                "Database Error",
                                 JOptionPane.ERROR_MESSAGE
                         );
                     }
@@ -344,7 +357,7 @@ public class Patient extends JFrame implements ActionListener {
                         table.scrollRectToVisible(
                                 table.getCellRect(i, 0, true)
                         );
-                        
+
                         txtId.setText(linkedList.get(i)[0]);
                         txtName.setText(linkedList.get(i)[1]);
                         txtAge.setText(linkedList.get(i)[2]);
