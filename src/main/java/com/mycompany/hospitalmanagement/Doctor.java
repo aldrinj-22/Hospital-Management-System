@@ -9,6 +9,8 @@ import javax.swing.table.DefaultTableModel;
 
 public class Doctor extends JFrame implements ActionListener {
 
+    private static Doctor instance;
+
     private DefaultTableModel model;
     private JTable table;
     private JScrollPane scrollPane;
@@ -17,19 +19,25 @@ public class Doctor extends JFrame implements ActionListener {
     private final DoctorsDB doctorRepository = new DoctorsDB();
 
     private JLabel name, id, specialty, patientid, title;
-
     private JTextField txtname, txtid, txtspecialty, txtpatient;
-
     private JButton add, update, delete, search, back;
 
-    public Doctor() {
+    public static void openWindow() {
+        if (instance == null || !instance.isDisplayable()) {
+            instance = new Doctor();
+        }
+        instance.setVisible(true);
+        instance.toFront();
+    }
 
+    public Doctor() {
+        instance = this;
         linkedList = new LinkedList<>();
 
         setTitle("Doctors Management System");
         setSize(650, 600);
         setLayout(null);
-        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
         setLocationRelativeTo(null);
 
         title = new JLabel("DOCTORS MANAGEMENT");
@@ -91,8 +99,15 @@ public class Doctor extends JFrame implements ActionListener {
             "Patient ID"
         };
 
-        model = new DefaultTableModel(columnNames, 0);
+        model = new DefaultTableModel(columnNames, 0) {
+            @Override
+            public boolean isCellEditable(int row, int column) {
+                return false;
+            }
+        };
+
         table = new JTable(model);
+        table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
 
         scrollPane = new JScrollPane(table);
         scrollPane.setBounds(50, 290, 530, 200);
@@ -186,6 +201,10 @@ public class Doctor extends JFrame implements ActionListener {
                     } else {
                         doctorRepository.addDoctor(doctorName, docId, doctorSpecialty, patId);
                         loadDoctorsFromDb();
+                        JOptionPane.showMessageDialog(
+                                this,
+                                "Doctor added successfully!"
+                        );
                         clearFields();
                     }
 
@@ -211,18 +230,31 @@ public class Doctor extends JFrame implements ActionListener {
             int row = table.getSelectedRow();
 
             if (row != -1) {
-                try {
-                    int docId = Integer.parseInt(model.getValueAt(row, 1).toString());
-                    doctorRepository.deleteDoctor(docId);
-                    loadDoctorsFromDb();
-                    clearFields();
-                } catch (SQLException ex) {
-                    JOptionPane.showMessageDialog(
-                            this,
-                            "Database error: " + ex.getMessage(),
-                            "Database Error",
-                            JOptionPane.ERROR_MESSAGE
-                    );
+                int confirm = JOptionPane.showConfirmDialog(
+                        this,
+                        "Are you sure you want to delete this doctor?",
+                        "Confirm Delete",
+                        JOptionPane.YES_NO_OPTION
+                );
+
+                if (confirm == JOptionPane.YES_OPTION) {
+                    try {
+                        int docId = Integer.parseInt(model.getValueAt(row, 1).toString());
+                        doctorRepository.deleteDoctor(docId);
+                        loadDoctorsFromDb();
+                        clearFields();
+                        JOptionPane.showMessageDialog(
+                                this,
+                                "Doctor deleted successfully!"
+                        );
+                    } catch (SQLException ex) {
+                        JOptionPane.showMessageDialog(
+                                this,
+                                "Database error: " + ex.getMessage(),
+                                "Database Error",
+                                JOptionPane.ERROR_MESSAGE
+                        );
+                    }
                 }
             } else {
                 JOptionPane.showMessageDialog(
@@ -282,6 +314,10 @@ public class Doctor extends JFrame implements ActionListener {
 
                         doctorRepository.updateDoctor(doctorName, newDocId, doctorSpecialty, patId, oldDocId);
                         loadDoctorsFromDb();
+                        JOptionPane.showMessageDialog(
+                                this,
+                                "Doctor updated successfully!"
+                        );
                         clearFields();
 
                     } catch (NumberFormatException ex) {
@@ -331,6 +367,10 @@ public class Doctor extends JFrame implements ActionListener {
                         table.scrollRectToVisible(
                                 table.getCellRect(i, 0, true)
                         );
+                        txtname.setText(linkedList.get(i)[0]);
+                        txtid.setText(linkedList.get(i)[1]);
+                        txtspecialty.setText(linkedList.get(i)[2]);
+                        txtpatient.setText(linkedList.get(i)[3]);
                         found = true;
                         break;
                     }
@@ -348,9 +388,6 @@ public class Doctor extends JFrame implements ActionListener {
 
         } else if (e.getSource() == back) {
             dispose();
-
-            // Uncomment the line below if you want to return to your Main Menu window:
-            // new MainMenu().setVisible(true);
         }
     }
 

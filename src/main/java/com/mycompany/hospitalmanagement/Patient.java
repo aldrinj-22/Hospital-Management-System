@@ -1,4 +1,3 @@
-
 package com.mycompany.hospitalmanagement;
 
 import java.awt.event.ActionEvent;
@@ -9,6 +8,8 @@ import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 
 public class Patient extends JFrame implements ActionListener {
+
+    private static Patient instance;
 
     private DefaultTableModel model;
     private JTable table;
@@ -21,8 +22,16 @@ public class Patient extends JFrame implements ActionListener {
     private JTextField txtId, txtName, txtAge, txtHistory;
     private JButton add, update, delete, search, back;
 
-    public Patient() {
+    public static void openWindow() {
+        if (instance == null || !instance.isDisplayable()) {
+            instance = new Patient();
+        }
+        instance.setVisible(true);
+        instance.toFront();
+    }
 
+    public Patient() {
+        instance = this;
         linkedList = new LinkedList<>();
 
         setTitle("Patient Management");
