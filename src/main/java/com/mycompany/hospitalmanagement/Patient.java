@@ -1,21 +1,21 @@
+
 package com.mycompany.hospitalmanagement;
 
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.sql.SQLException;
 import java.util.LinkedList;
+import java.util.HashSet;
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 
 public class Patient extends JFrame implements ActionListener {
-
     private static Patient instance;
-
     private DefaultTableModel model;
     private JTable table;
     private JScrollPane scrollPane;
-
     private LinkedList<String[]> linkedList;
+    private HashSet<String> patientIDs = new HashSet<>();
     private final PatientDB patientRepository = new PatientDB();
 
     private JLabel title, lblId, lblName, lblAge, lblHistory;
@@ -23,9 +23,7 @@ public class Patient extends JFrame implements ActionListener {
     private JButton add, update, delete, search, back;
 
     public static void openWindow() {
-        if (instance == null || !instance.isDisplayable()) {
-            instance = new Patient();
-        }
+        if (instance == null || !instance.isDisplayable()) instance = new Patient();
         instance.setVisible(true);
         instance.toFront();
     }
@@ -92,13 +90,7 @@ public class Patient extends JFrame implements ActionListener {
         search.setBounds(365, 240, 90, 30);
         add(search);
 
-        String[] columnNames = {
-            "Patient ID",
-            "Name",
-            "Age",
-            "Medical History"
-        };
-
+        String[] columnNames = {"Patient ID", "Name", "Age", "Medical History"};
         model = new DefaultTableModel(columnNames, 0) {
             @Override
             public boolean isCellEditable(int row, int column) {
@@ -108,7 +100,6 @@ public class Patient extends JFrame implements ActionListener {
 
         table = new JTable(model);
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-
         scrollPane = new JScrollPane(table);
         scrollPane.setBounds(50, 290, 530, 200);
         add(scrollPane);
@@ -124,14 +115,12 @@ public class Patient extends JFrame implements ActionListener {
         back.addActionListener(this);
 
         table.getSelectionModel().addListSelectionListener(e -> {
-            if (!e.getValueIsAdjusting()) {
+            if (!e.getValueIsAdjusting() && table.getSelectedRow() != -1) {
                 int row = table.getSelectedRow();
-                if (row != -1) {
-                    txtId.setText(model.getValueAt(row, 0).toString());
-                    txtName.setText(model.getValueAt(row, 1).toString());
-                    txtAge.setText(model.getValueAt(row, 2).toString());
-                    txtHistory.setText(model.getValueAt(row, 3).toString());
-                }
+                txtId.setText(model.getValueAt(row, 0).toString());
+                txtName.setText(model.getValueAt(row, 1).toString());
+                txtAge.setText(model.getValueAt(row, 2).toString());
+                txtHistory.setText(model.getValueAt(row, 3).toString());
             }
         });
 
@@ -141,250 +130,124 @@ public class Patient extends JFrame implements ActionListener {
     private void loadPatientsFromDb() {
         try {
             linkedList.clear();
+            patientIDs.clear();
             model.setRowCount(0);
+
             for (String[] row : patientRepository.getAllPatients()) {
                 linkedList.add(row);
+                patientIDs.add(row[0].toLowerCase());
                 model.addRow(row);
             }
         } catch (SQLException ex) {
-            JOptionPane.showMessageDialog(
-                    this,
-                    "Failed to load patients: " + ex.getMessage(),
-                    "Database Error",
-                    JOptionPane.ERROR_MESSAGE
-            );
+            JOptionPane.showMessageDialog(this, "Failed to load patients: " + ex.getMessage(), "Database Error", JOptionPane.ERROR_MESSAGE);
         }
     }
 
     @Override
     public void actionPerformed(ActionEvent e) {
-
         if (e.getSource() == add) {
+            String patientID = txtId.getText().trim(), patientName = txtName.getText().trim();
+            String patientAge = txtAge.getText().trim(), patientHistory = txtHistory.getText().trim();
 
-            String patientID = txtId.getText().trim();
-            String patientName = txtName.getText().trim();
-            String patientAge = txtAge.getText().trim();
-            String patientHistory = txtHistory.getText().trim();
-
-            if (patientID.isEmpty() || patientName.isEmpty()
-                    || patientAge.isEmpty() || patientHistory.isEmpty()) {
-
-                JOptionPane.showMessageDialog(
-                        this,
-                        "Please fill in all information.",
-                        "Input Error",
-                        JOptionPane.ERROR_MESSAGE
-                );
+            if (patientID.isEmpty() || patientName.isEmpty() || patientAge.isEmpty() || patientHistory.isEmpty()) {
+                JOptionPane.showMessageDialog(this, "Please fill in all information.", "Input Error", JOptionPane.ERROR_MESSAGE);
             } else {
                 try {
-                    String id = patientID;
                     int age = Integer.parseInt(patientAge);
-
                     if (age <= 0) {
-                        JOptionPane.showMessageDialog(
-                                this,
-                                "Age must be greater than zero!",
-                                "Input Error",
-                                JOptionPane.ERROR_MESSAGE
-                        );
+                        JOptionPane.showMessageDialog(this, "Age must be greater than zero!", "Input Error", JOptionPane.ERROR_MESSAGE);
                         return;
                     }
 
-                    if (patientRepository.idExists(id, null)) {
-                        JOptionPane.showMessageDialog(
-                                this,
-                                "Patient ID already exists.",
-                                "Input Error",
-                                JOptionPane.ERROR_MESSAGE
-                        );
+                    if (patientIDs.contains(patientID.toLowerCase())) {
+                        JOptionPane.showMessageDialog(this, "Patient ID already exists.", "Input Error", JOptionPane.ERROR_MESSAGE);
                     } else {
-                        patientRepository.addPatient(id, patientName, age, patientHistory);
+                        patientRepository.addPatient(patientID, patientName, age, patientHistory);
                         loadPatientsFromDb();
-                        JOptionPane.showMessageDialog(
-                                this,
-                                "Patient added successfully!"
-                        );
+                        JOptionPane.showMessageDialog(this, "Patient added successfully!");
                         clearFields();
                     }
-
                 } catch (NumberFormatException ex) {
-                    JOptionPane.showMessageDialog(
-                            this,
-                            "Age must be a number!",
-                            "Input Error",
-                            JOptionPane.ERROR_MESSAGE
-                    );
+                    JOptionPane.showMessageDialog(this, "Age must be a number!", "Input Error", JOptionPane.ERROR_MESSAGE);
                 } catch (SQLException ex) {
-                    JOptionPane.showMessageDialog(
-                            this,
-                            "Database error: " + ex.getMessage(),
-                            "Database Error",
-                            JOptionPane.ERROR_MESSAGE
-                    );
+                    JOptionPane.showMessageDialog(this, "Database error: " + ex.getMessage(), "Database Error", JOptionPane.ERROR_MESSAGE);
                 }
             }
 
         } else if (e.getSource() == delete) {
-
             int row = table.getSelectedRow();
-
             if (row != -1) {
-                int confirm = JOptionPane.showConfirmDialog(
-                        this,
-                        "Are you sure you want to delete this patient?",
-                        "Confirm Delete",
-                        JOptionPane.YES_NO_OPTION
-                );
-
+                int confirm = JOptionPane.showConfirmDialog(this, "Are you sure you want to delete this patient?", "Confirm Delete", JOptionPane.YES_NO_OPTION);
                 if (confirm == JOptionPane.YES_OPTION) {
                     try {
-                        String id = model.getValueAt(row, 0).toString();
-                        patientRepository.deletePatient(id);
+                        patientRepository.deletePatient(model.getValueAt(row, 0).toString());
                         loadPatientsFromDb();
                         clearFields();
-                        JOptionPane.showMessageDialog(
-                                this,
-                                "Patient deleted successfully!"
-                        );
+                        JOptionPane.showMessageDialog(this, "Patient deleted successfully!");
                     } catch (SQLException ex) {
-                        JOptionPane.showMessageDialog(
-                                this,
-                                "Database error: " + ex.getMessage(),
-                                "Database Error",
-                                JOptionPane.ERROR_MESSAGE
-                        );
+                        JOptionPane.showMessageDialog(this, "Database error: " + ex.getMessage(), "Database Error", JOptionPane.ERROR_MESSAGE);
                     }
                 }
             } else {
-                JOptionPane.showMessageDialog(
-                        this,
-                        "Please select a patient to delete.",
-                        "Input Error",
-                        JOptionPane.ERROR_MESSAGE
-                );
+                JOptionPane.showMessageDialog(this, "Please select a patient to delete.", "Input Error", JOptionPane.ERROR_MESSAGE);
             }
 
         } else if (e.getSource() == update) {
-
             int row = table.getSelectedRow();
-
             if (row != -1) {
+                String patientID = txtId.getText().trim(), patientName = txtName.getText().trim();
+                String patientAge = txtAge.getText().trim(), patientHistory = txtHistory.getText().trim();
 
-                String patientID = txtId.getText().trim();
-                String patientName = txtName.getText().trim();
-                String patientAge = txtAge.getText().trim();
-                String patientHistory = txtHistory.getText().trim();
-
-                if (patientID.isEmpty() || patientName.isEmpty()
-                        || patientAge.isEmpty() || patientHistory.isEmpty()) {
-
-                    JOptionPane.showMessageDialog(
-                            this,
-                            "Please fill in all information.",
-                            "Input Error",
-                            JOptionPane.ERROR_MESSAGE
-                    );
-
+                if (patientID.isEmpty() || patientName.isEmpty() || patientAge.isEmpty() || patientHistory.isEmpty()) {
+                    JOptionPane.showMessageDialog(this, "Please fill in all information.", "Input Error", JOptionPane.ERROR_MESSAGE);
                 } else {
                     try {
-                        String newId = patientID;
                         int age = Integer.parseInt(patientAge);
                         String oldId = model.getValueAt(row, 0).toString();
 
                         if (age <= 0) {
-                            JOptionPane.showMessageDialog(
-                                    this,
-                                    "Age must be greater than zero!",
-                                    "Input Error",
-                                    JOptionPane.ERROR_MESSAGE
-                            );
+                            JOptionPane.showMessageDialog(this, "Age must be greater than zero!", "Input Error", JOptionPane.ERROR_MESSAGE);
                             return;
                         }
 
-                        if (patientRepository.idExists(newId, oldId)) {
-                            JOptionPane.showMessageDialog(
-                                    this,
-                                    "Patient ID already exists!",
-                                    "Input Error",
-                                    JOptionPane.ERROR_MESSAGE
-                            );
+                        if (!patientID.equalsIgnoreCase(oldId) && patientIDs.contains(patientID.toLowerCase())) {
+                            JOptionPane.showMessageDialog(this, "Patient ID already exists!", "Input Error", JOptionPane.ERROR_MESSAGE);
                             return;
                         }
 
-                        patientRepository.updatePatient(newId, patientName, age, patientHistory, oldId);
+                        patientRepository.updatePatient(patientID, patientName, age, patientHistory, oldId);
                         loadPatientsFromDb();
                         clearFields();
-                        JOptionPane.showMessageDialog(
-                                this,
-                                "Patient updated successfully!"
-                        );
-
+                        JOptionPane.showMessageDialog(this, "Patient updated successfully!");
                     } catch (NumberFormatException ex) {
-                        JOptionPane.showMessageDialog(
-                                this,
-                                "Age must be a number!",
-                                "Input Error",
-                                JOptionPane.ERROR_MESSAGE
-                        );
+                        JOptionPane.showMessageDialog(this, "Age must be a number!", "Input Error", JOptionPane.ERROR_MESSAGE);
                     } catch (SQLException ex) {
-                        JOptionPane.showMessageDialog(
-                                this,
-                                "Database error: " + ex.getMessage(),
-                                "Database Error",
-                                JOptionPane.ERROR_MESSAGE
-                        );
+                        JOptionPane.showMessageDialog(this, "Database error: " + ex.getMessage(), "Database Error", JOptionPane.ERROR_MESSAGE);
                     }
                 }
-
             } else {
-                JOptionPane.showMessageDialog(
-                        this,
-                        "Please select a patient to update.",
-                        "Input Error",
-                        JOptionPane.ERROR_MESSAGE
-                );
+                JOptionPane.showMessageDialog(this, "Please select a patient to update.", "Input Error", JOptionPane.ERROR_MESSAGE);
             }
 
         } else if (e.getSource() == search) {
-
             String searchID = txtId.getText().trim();
-
             if (searchID.isEmpty()) {
-                JOptionPane.showMessageDialog(
-                        this,
-                        "Please enter the Patient ID to search.",
-                        "Input Error",
-                        JOptionPane.ERROR_MESSAGE
-                );
+                JOptionPane.showMessageDialog(this, "Please enter the Patient ID to search.", "Input Error", JOptionPane.ERROR_MESSAGE);
             } else {
-
                 boolean found = false;
-
                 for (int i = 0; i < linkedList.size(); i++) {
                     if (linkedList.get(i)[0].equalsIgnoreCase(searchID)) {
                         table.setRowSelectionInterval(i, i);
-                        table.scrollRectToVisible(
-                                table.getCellRect(i, 0, true)
-                        );
-
+                        table.scrollRectToVisible(table.getCellRect(i, 0, true));
                         txtId.setText(linkedList.get(i)[0]);
                         txtName.setText(linkedList.get(i)[1]);
                         txtAge.setText(linkedList.get(i)[2]);
                         txtHistory.setText(linkedList.get(i)[3]);
-
                         found = true;
                         break;
                     }
                 }
-
-                if (!found) {
-                    JOptionPane.showMessageDialog(
-                            this,
-                            "Patient not found.",
-                            "Search Result",
-                            JOptionPane.INFORMATION_MESSAGE
-                    );
-                }
+                if (!found) JOptionPane.showMessageDialog(this, "Patient not found.", "Search Result", JOptionPane.INFORMATION_MESSAGE);
             }
 
         } else if (e.getSource() == back) {

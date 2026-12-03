@@ -4,21 +4,17 @@ import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.HashSet;
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 
-/**
- *
- * @author aaron
- */
 public class Appointment extends JFrame implements ActionListener {
-
-    private LinkedList<String[]> appointmentList; // Backend storage for table rows
-    private AppointmentPriorityQueue appointmentQueue; // waiting appointments, Critical first
+    private LinkedList<String[]> appointmentList;
+    private AppointmentPriorityQueue appointmentQueue;
     private AppointmentDataAccess appointmentDataAccess;
+    private HashSet<String> appointmentIDs;
     private DefaultComboBoxModel<String> comboboxModel;
     private DefaultTableModel tablemodel;
-
     private JLabel label, label2, label3;
     private JScrollPane scrollpane;
     private JTextField txtfield;
@@ -30,6 +26,7 @@ public class Appointment extends JFrame implements ActionListener {
         appointmentList = new LinkedList<>();
         appointmentQueue = new AppointmentPriorityQueue();
         appointmentDataAccess = new AppointmentDataAccess();
+        appointmentIDs = new HashSet<>();
 
         setTitle("Appointment");
         setSize(1000, 700);
@@ -67,7 +64,6 @@ public class Appointment extends JFrame implements ActionListener {
             new Object[]{"Appointment ID", "Patient ID", "Doctor ID", "Date & Time", "Urgency", "Status"}, 0
         );
         table = new JTable(tablemodel);
-
         scrollpane = new JScrollPane(table);
         scrollpane.setBounds(30, 180, 900, 300);
         add(scrollpane);
@@ -106,65 +102,71 @@ public class Appointment extends JFrame implements ActionListener {
         loadAppointmentsFromDB();
     }
 
+    private String generateAppointmentID(String prefix) {
+        String apptId = prefix + (appointmentList.size() + 1) + "-" + (System.currentTimeMillis() % 10000);
+        while (appointmentIDs.contains(apptId)) {
+            apptId = prefix + (appointmentList.size() + 1) + "-" + (System.currentTimeMillis() % 10000) + "-" + System.nanoTime();
+        }
+        return apptId;
+    }
+
     private void loadAppointmentsFromDB() {
         appointmentList.clear();
         appointmentQueue = new AppointmentPriorityQueue();
+        appointmentIDs.clear();
         tablemodel.setRowCount(0);
 
         List<String[]> rows = appointmentDataAccess.getAllAppointments();
-        LinkedList<String[]> doneList = new LinkedList<>(); // cancelled and completed
+        LinkedList<String[]> doneList = new LinkedList<>();
 
         for (String[] row : rows) {
-            appointmentList.add(row);
-            if (row[5].equals("Cancelled") || row[5].equals("Completed")) {
-                doneList.add(row);
-            } else {
-                appointmentQueue.enqueue(row);
+            if (appointmentIDs.add(row[0])) {
+                appointmentList.add(row);
+                if (row[5].equals("Cancelled") || row[5].equals("Completed")) {
+                    doneList.add(row);
+                } else {
+                    appointmentQueue.enqueue(row);
+                }
             }
         }
 
-        // waiting appointments first, in priority order (Critical > Urgent > Normal)
         for (int i = 0; i < appointmentQueue.size(); i++) {
             tablemodel.addRow(appointmentQueue.get(i));
         }
-        for (String[] row : doneList) {
-            tablemodel.addRow(row);
-        }
+        for (String[] row : doneList) tablemodel.addRow(row);
     }
 
     private String askUrgency() {
         String[] levels = {"Normal", "Urgent", "Critical"};
-        Object choice = JOptionPane.showInputDialog(this, "Select Urgency:", "Book New Appointment",
-                JOptionPane.QUESTION_MESSAGE, null, levels, levels[0]);
-        if (choice == null) {
-            return null;
-        }
+        Object choice = JOptionPane.showInputDialog(
+            this, "Select Urgency:", "Book New Appointment",
+            JOptionPane.QUESTION_MESSAGE, null, levels, levels[0]
+        );
+        if (choice == null) return null;
         return choice.toString();
     }
 
     @Override
     public void actionPerformed(ActionEvent e) {
         if (e.getSource() == add) {
-            String patientID = JOptionPane.showInputDialog(this, "Enter Patient ID:", "Book New Appointment", JOptionPane.QUESTION_MESSAGE);
+            String patientID = JOptionPane.showInputDialog(
+                this, "Enter Patient ID:", "Book New Appointment", JOptionPane.QUESTION_MESSAGE
+            );
 
             if (patientID != null && !patientID.trim().isEmpty()) {
-                String doctorID = JOptionPane.showInputDialog(this, "Enter Doctor ID:", "Book New Appointment", JOptionPane.QUESTION_MESSAGE);
-                String dateTime = JOptionPane.showInputDialog(this, "Enter Date & Time (YYYY-MM-DD HH:MM):", "Book New Appointment", JOptionPane.QUESTION_MESSAGE);
+                String doctorID = JOptionPane.showInputDialog(
+                    this, "Enter Doctor ID:", "Book New Appointment", JOptionPane.QUESTION_MESSAGE
+                );
+                String dateTime = JOptionPane.showInputDialog(
+                    this, "Enter Date & Time (YYYY-MM-DD HH:MM):", "Book New Appointment", JOptionPane.QUESTION_MESSAGE
+                );
 
                 if (doctorID != null && !doctorID.trim().isEmpty() && dateTime != null && !dateTime.trim().isEmpty()) {
                     String urgency = askUrgency();
-                    if (urgency == null) {
-                        return;
-                    }
-                    String apptId = "APT-" + (appointmentList.size() + 1) + "-" + (System.currentTimeMillis() % 10000);
-                    String[] newAppointment = {
-                        apptId,
-                        patientID.trim(),
-                        doctorID.trim(),
-                        dateTime.trim(),
-                        urgency,
-                        "Pending"
-                    };
+                    if (urgency == null) return;
+
+                    String apptId = generateAppointmentID("APT-");
+                    String[] newAppointment = {apptId, patientID.trim(), doctorID.trim(), dateTime.trim(), urgency, "Pending"};
 
                     if (appointmentDataAccess.insertAppointment(newAppointment)) {
                         loadAppointmentsFromDB();
@@ -182,11 +184,7 @@ public class Appointment extends JFrame implements ActionListener {
             if (selectedRow != -1) {
                 String apptId = tablemodel.getValueAt(selectedRow, 0).toString();
                 String currentDateTime = tablemodel.getValueAt(selectedRow, 3).toString();
-                String newDateTime = JOptionPane.showInputDialog(
-                    this,
-                    "Enter new Date & Time (YYYY-MM-DD HH:MM):",
-                    currentDateTime
-                );
+                String newDateTime = JOptionPane.showInputDialog(this, "Enter new Date & Time (YYYY-MM-DD HH:MM):", currentDateTime);
 
                 if (newDateTime != null && !newDateTime.trim().isEmpty()) {
                     if (appointmentDataAccess.updateDateTime(apptId, newDateTime.trim())) {
@@ -215,7 +213,7 @@ public class Appointment extends JFrame implements ActionListener {
             }
 
         } else if (e.getSource() == addemergency) {
-            String apptId = "APT-EMG-" + (appointmentList.size() + 1) + "-" + (System.currentTimeMillis() % 10000);
+            String apptId = generateAppointmentID("APT-EMG-");
             String[] emergencyData = {apptId, "PAT-EMG", "DOC-ER", "Immediate", "Critical", "Confirmed"};
 
             if (appointmentDataAccess.insertAppointment(emergencyData)) {
@@ -227,12 +225,18 @@ public class Appointment extends JFrame implements ActionListener {
 
         } else if (e.getSource() == serveNext) {
             String[] next = appointmentQueue.dequeue();
+
             if (next == null) {
                 JOptionPane.showMessageDialog(this, "No patients waiting.", "Queue Empty", JOptionPane.INFORMATION_MESSAGE);
             } else if (appointmentDataAccess.updateStatus(next[0], "Completed")) {
                 loadAppointmentsFromDB();
-                JOptionPane.showMessageDialog(this, "Now serving: " + next[0] + "\nPatient ID: " + next[1]
-                        + "\nDoctor ID: " + next[2] + "\nUrgency: " + next[4], "Serve Next Patient", JOptionPane.INFORMATION_MESSAGE);
+                JOptionPane.showMessageDialog(
+                    this, "Now serving: " + next[0]
+                    + "\nPatient ID: " + next[1]
+                    + "\nDoctor ID: " + next[2]
+                    + "\nUrgency: " + next[4],
+                    "Serve Next Patient", JOptionPane.INFORMATION_MESSAGE
+                );
             } else {
                 loadAppointmentsFromDB();
                 JOptionPane.showMessageDialog(this, "Failed to update appointment in database.", "Database Error", JOptionPane.ERROR_MESSAGE);
