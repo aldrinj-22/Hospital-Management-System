@@ -11,6 +11,7 @@ import javax.swing.table.DefaultTableModel;
 public class Appointment extends JFrame implements ActionListener {
     private LinkedList<String[]> appointmentList;
     private AppointmentPriorityQueue appointmentQueue;
+    private final RecordBST<String[], String> appointmentBST;
     private AppointmentDataAccess appointmentDataAccess;
     private HashSet<String> appointmentIDs;
     private DefaultComboBoxModel<String> comboboxModel;
@@ -25,6 +26,10 @@ public class Appointment extends JFrame implements ActionListener {
     Appointment() {
         appointmentList = new LinkedList<>();
         appointmentQueue = new AppointmentPriorityQueue();
+        appointmentBST = new RecordBST<>(
+            row -> row[0] == null ? null : row[0].trim(),
+            String.CASE_INSENSITIVE_ORDER
+        );
         appointmentDataAccess = new AppointmentDataAccess();
         appointmentIDs = new HashSet<>();
 
@@ -113,6 +118,7 @@ public class Appointment extends JFrame implements ActionListener {
     private void loadAppointmentsFromDB() {
         appointmentList.clear();
         appointmentQueue = new AppointmentPriorityQueue();
+        appointmentBST.clear();
         appointmentIDs.clear();
         tablemodel.setRowCount(0);
 
@@ -122,6 +128,7 @@ public class Appointment extends JFrame implements ActionListener {
         for (String[] row : rows) {
             if (appointmentIDs.add(row[0])) {
                 appointmentList.add(row);
+                appointmentBST.insert(row);
                 if (row[5].equals("Cancelled") || row[5].equals("Completed")) {
                     doneList.add(row);
                 } else {
@@ -134,6 +141,10 @@ public class Appointment extends JFrame implements ActionListener {
             tablemodel.addRow(appointmentQueue.get(i));
         }
         for (String[] row : doneList) tablemodel.addRow(row);
+    }
+
+    public String[] findAppointmentById(String appointmentId) {
+        return appointmentBST.search(appointmentId);
     }
 
     private String askUrgency() {

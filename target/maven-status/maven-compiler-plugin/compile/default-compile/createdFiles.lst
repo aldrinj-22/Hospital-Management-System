@@ -1,2 +1,8 @@
-com\mycompany\hospitalmanagement\AppointmentDataAccess.class
+com\mycompany\hospitalmanagement\DBConnnection.class
 com\mycompany\hospitalmanagement\Doctor$1.class
+com\mycompany\hospitalmanagement\RecordBST.class
+com\mycompany\hospitalmanagement\PatientDB.class
+com\mycompany\hospitalmanagement\AppointmentPriorityQueue.class
+com\mycompany\hospitalmanagement\AppointmentDataAccess.class
+com\mycompany\hospitalmanagement\DoctorsDB.class
+com\mycompany\hospitalmanagement\RecordBST$Node.class

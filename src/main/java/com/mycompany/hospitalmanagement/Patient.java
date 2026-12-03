@@ -1,10 +1,10 @@
-
 package com.mycompany.hospitalmanagement;
 
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.sql.SQLException;
 import java.util.LinkedList;
+import java.util.List;
 import java.util.HashSet;
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
@@ -15,6 +15,7 @@ public class Patient extends JFrame implements ActionListener {
     private JTable table;
     private JScrollPane scrollPane;
     private LinkedList<String[]> linkedList;
+    private final RecordBST<String[], String> patientBST;
     private HashSet<String> patientIDs = new HashSet<>();
     private final PatientDB patientRepository = new PatientDB();
 
@@ -31,6 +32,10 @@ public class Patient extends JFrame implements ActionListener {
     public Patient() {
         instance = this;
         linkedList = new LinkedList<>();
+        patientBST = new RecordBST<>(
+            row -> row[0] == null ? null : row[0].trim(),
+            String.CASE_INSENSITIVE_ORDER
+        );
 
         setTitle("Patient Management");
         setSize(650, 600);
@@ -130,17 +135,32 @@ public class Patient extends JFrame implements ActionListener {
     private void loadPatientsFromDb() {
         try {
             linkedList.clear();
+            patientBST.clear();
             patientIDs.clear();
             model.setRowCount(0);
 
             for (String[] row : patientRepository.getAllPatients()) {
                 linkedList.add(row);
+                patientBST.insert(row);
                 patientIDs.add(row[0].toLowerCase());
+            }
+
+            List<String[]> sortedPatients = patientBST.inOrderTraversal();
+            for (String[] row : sortedPatients) {
                 model.addRow(row);
             }
         } catch (SQLException ex) {
             JOptionPane.showMessageDialog(this, "Failed to load patients: " + ex.getMessage(), "Database Error", JOptionPane.ERROR_MESSAGE);
         }
+    }
+
+    private int findTableRowById(String patientId) {
+        for (int i = 0; i < model.getRowCount(); i++) {
+            if (model.getValueAt(i, 0).toString().equalsIgnoreCase(patientId)) {
+                return i;
+            }
+        }
+        return -1;
     }
 
     @Override
@@ -234,20 +254,20 @@ public class Patient extends JFrame implements ActionListener {
             if (searchID.isEmpty()) {
                 JOptionPane.showMessageDialog(this, "Please enter the Patient ID to search.", "Input Error", JOptionPane.ERROR_MESSAGE);
             } else {
-                boolean found = false;
-                for (int i = 0; i < linkedList.size(); i++) {
-                    if (linkedList.get(i)[0].equalsIgnoreCase(searchID)) {
-                        table.setRowSelectionInterval(i, i);
-                        table.scrollRectToVisible(table.getCellRect(i, 0, true));
-                        txtId.setText(linkedList.get(i)[0]);
-                        txtName.setText(linkedList.get(i)[1]);
-                        txtAge.setText(linkedList.get(i)[2]);
-                        txtHistory.setText(linkedList.get(i)[3]);
-                        found = true;
-                        break;
+                String[] foundPatient = patientBST.search(searchID);
+                if (foundPatient != null) {
+                    int rowIndex = findTableRowById(foundPatient[0]);
+                    if (rowIndex != -1) {
+                        table.setRowSelectionInterval(rowIndex, rowIndex);
+                        table.scrollRectToVisible(table.getCellRect(rowIndex, 0, true));
                     }
+                    txtId.setText(foundPatient[0]);
+                    txtName.setText(foundPatient[1]);
+                    txtAge.setText(foundPatient[2]);
+                    txtHistory.setText(foundPatient[3]);
+                } else {
+                    JOptionPane.showMessageDialog(this, "Patient not found.", "Search Result", JOptionPane.INFORMATION_MESSAGE);
                 }
-                if (!found) JOptionPane.showMessageDialog(this, "Patient not found.", "Search Result", JOptionPane.INFORMATION_MESSAGE);
             }
 
         } else if (e.getSource() == back) {

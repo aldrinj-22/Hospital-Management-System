@@ -1,4 +1,3 @@
-
 package com.mycompany.hospitalmanagement;
 
 import java.awt.event.ActionEvent;
@@ -15,6 +14,7 @@ public class Doctor extends JFrame implements ActionListener {
     private JTable table;
     private JScrollPane scrollPane;
     private LinkedList<String[]> linkedList;
+    private final RecordBST<String[], String> doctorBST;
     private HashSet<String> doctorIDs;
     private final DoctorsDB doctorRepository = new DoctorsDB();
 
@@ -31,6 +31,10 @@ public class Doctor extends JFrame implements ActionListener {
     public Doctor() {
         instance = this;
         linkedList = new LinkedList<>();
+        doctorBST = new RecordBST<>(
+            row -> row[1] == null ? null : row[1].trim(),
+            String.CASE_INSENSITIVE_ORDER
+        );
         doctorIDs = new HashSet<>();
 
         setTitle("Doctors Management System");
@@ -131,18 +135,29 @@ public class Doctor extends JFrame implements ActionListener {
     private void loadDoctorsFromDb() {
         try {
             linkedList.clear();
+            doctorBST.clear();
             doctorIDs.clear();
             model.setRowCount(0);
 
             for (String[] row : doctorRepository.getAllDoctors()) {
                 if (doctorIDs.add(row[1])) {
                     linkedList.add(row);
+                    doctorBST.insert(row);
                     model.addRow(row);
                 }
             }
         } catch (SQLException ex) {
             JOptionPane.showMessageDialog(this, "Failed to load doctors: " + ex.getMessage(), "Database Error", JOptionPane.ERROR_MESSAGE);
         }
+    }
+
+    private int findTableRowByDoctorId(String doctorId) {
+        for (int i = 0; i < model.getRowCount(); i++) {
+            if (model.getValueAt(i, 1).toString().equalsIgnoreCase(doctorId)) {
+                return i;
+            }
+        }
+        return -1;
     }
 
     @Override
@@ -225,20 +240,20 @@ public class Doctor extends JFrame implements ActionListener {
             if (doctorID.isEmpty()) {
                 JOptionPane.showMessageDialog(this, "Please enter the Doctor's ID.", "Input Error", JOptionPane.ERROR_MESSAGE);
             } else {
-                boolean found = false;
-                for (int i = 0; i < linkedList.size(); i++) {
-                    if (linkedList.get(i)[1].equals(doctorID)) {
-                        table.setRowSelectionInterval(i, i);
-                        table.scrollRectToVisible(table.getCellRect(i, 0, true));
-                        txtname.setText(linkedList.get(i)[0]);
-                        txtid.setText(linkedList.get(i)[1]);
-                        txtspecialty.setText(linkedList.get(i)[2]);
-                        txtpatient.setText(linkedList.get(i)[3]);
-                        found = true;
-                        break;
+                String[] foundDoctor = doctorBST.search(doctorID);
+                if (foundDoctor != null) {
+                    int rowIndex = findTableRowByDoctorId(foundDoctor[1]);
+                    if (rowIndex != -1) {
+                        table.setRowSelectionInterval(rowIndex, rowIndex);
+                        table.scrollRectToVisible(table.getCellRect(rowIndex, 0, true));
                     }
+                    txtname.setText(foundDoctor[0]);
+                    txtid.setText(foundDoctor[1]);
+                    txtspecialty.setText(foundDoctor[2]);
+                    txtpatient.setText(foundDoctor[3]);
+                } else {
+                    JOptionPane.showMessageDialog(this, "Doctor not found.", "Search Result", JOptionPane.INFORMATION_MESSAGE);
                 }
-                if (!found) JOptionPane.showMessageDialog(this, "Doctor not found.", "Search Result", JOptionPane.INFORMATION_MESSAGE);
             }
 
         } else if (e.getSource() == back) {
