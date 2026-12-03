@@ -178,18 +178,8 @@ public class Doctor extends JFrame implements ActionListener {
 
             } else {
                 try {
-                    int docId = Integer.parseInt(doctorID);
-                    int patId = Integer.parseInt(patientID);
-
-                    if (docId <= 0 || patId <= 0) {
-                        JOptionPane.showMessageDialog(
-                                this,
-                                "Doctor ID and Patient ID must be greater than zero!",
-                                "Input Error",
-                                JOptionPane.ERROR_MESSAGE
-                        );
-                        return;
-                    }
+                    String docId = doctorID;
+                    String patId = patientID;
 
                     if (doctorRepository.idExists(docId, null)) {
                         JOptionPane.showMessageDialog(
@@ -208,13 +198,6 @@ public class Doctor extends JFrame implements ActionListener {
                         clearFields();
                     }
 
-                } catch (NumberFormatException ex) {
-                    JOptionPane.showMessageDialog(
-                            this,
-                            "Doctor ID and Patient ID must be numbers!",
-                            "Input Error",
-                            JOptionPane.ERROR_MESSAGE
-                    );
                 } catch (SQLException ex) {
                     JOptionPane.showMessageDialog(
                             this,
@@ -239,7 +222,7 @@ public class Doctor extends JFrame implements ActionListener {
 
                 if (confirm == JOptionPane.YES_OPTION) {
                     try {
-                        int docId = Integer.parseInt(model.getValueAt(row, 1).toString());
+                        String docId = model.getValueAt(row, 1).toString();
                         doctorRepository.deleteDoctor(docId);
                         loadDoctorsFromDb();
                         clearFields();
@@ -288,19 +271,9 @@ public class Doctor extends JFrame implements ActionListener {
 
                 } else {
                     try {
-                        int newDocId = Integer.parseInt(doctorID);
-                        int patId = Integer.parseInt(patientID);
-                        int oldDocId = Integer.parseInt(model.getValueAt(row, 1).toString());
-
-                        if (newDocId <= 0 || patId <= 0) {
-                            JOptionPane.showMessageDialog(
-                                    this,
-                                    "Doctor ID and Patient ID must be greater than zero!",
-                                    "Input Error",
-                                    JOptionPane.ERROR_MESSAGE
-                            );
-                            return;
-                        }
+                        String newDocId = doctorID;
+                        String patId = patientID;
+                        String oldDocId = model.getValueAt(row, 1).toString();
 
                         if (doctorRepository.idExists(newDocId, oldDocId)) {
                             JOptionPane.showMessageDialog(
@@ -320,13 +293,6 @@ public class Doctor extends JFrame implements ActionListener {
                         );
                         clearFields();
 
-                    } catch (NumberFormatException ex) {
-                        JOptionPane.showMessageDialog(
-                                this,
-                                "Doctor ID and Patient ID must be numbers!",
-                                "Input Error",
-                                JOptionPane.ERROR_MESSAGE
-                        );
                     } catch (SQLException ex) {
                         JOptionPane.showMessageDialog(
                                 this,

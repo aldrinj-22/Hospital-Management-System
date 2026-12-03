@@ -177,13 +177,13 @@ public class Patient extends JFrame implements ActionListener {
                 );
             } else {
                 try {
-                    int id = Integer.parseInt(patientID);
+                    String id = patientID;
                     int age = Integer.parseInt(patientAge);
 
-                    if (id <= 0 || age <= 0) {
+                    if (age <= 0) {
                         JOptionPane.showMessageDialog(
                                 this,
-                                "Patient ID and Age must be greater than zero!",
+                                "Age must be greater than zero!",
                                 "Input Error",
                                 JOptionPane.ERROR_MESSAGE
                         );
@@ -210,7 +210,7 @@ public class Patient extends JFrame implements ActionListener {
                 } catch (NumberFormatException ex) {
                     JOptionPane.showMessageDialog(
                             this,
-                            "Patient ID and Age must be numbers!",
+                            "Age must be a number!",
                             "Input Error",
                             JOptionPane.ERROR_MESSAGE
                     );
@@ -238,7 +238,7 @@ public class Patient extends JFrame implements ActionListener {
 
                 if (confirm == JOptionPane.YES_OPTION) {
                     try {
-                        int id = Integer.parseInt(model.getValueAt(row, 0).toString());
+                        String id = model.getValueAt(row, 0).toString();
                         patientRepository.deletePatient(id);
                         loadPatientsFromDb();
                         clearFields();
@@ -287,14 +287,14 @@ public class Patient extends JFrame implements ActionListener {
 
                 } else {
                     try {
-                        int newId = Integer.parseInt(patientID);
+                        String newId = patientID;
                         int age = Integer.parseInt(patientAge);
-                        int oldId = Integer.parseInt(model.getValueAt(row, 0).toString());
+                        String oldId = model.getValueAt(row, 0).toString();
 
-                        if (newId <= 0 || age <= 0) {
+                        if (age <= 0) {
                             JOptionPane.showMessageDialog(
                                     this,
-                                    "Patient ID and Age must be greater than zero!",
+                                    "Age must be greater than zero!",
                                     "Input Error",
                                     JOptionPane.ERROR_MESSAGE
                             );
@@ -322,7 +322,7 @@ public class Patient extends JFrame implements ActionListener {
                     } catch (NumberFormatException ex) {
                         JOptionPane.showMessageDialog(
                                 this,
-                                "Patient ID and Age must be numbers!",
+                                "Age must be a number!",
                                 "Input Error",
                                 JOptionPane.ERROR_MESSAGE
                         );
