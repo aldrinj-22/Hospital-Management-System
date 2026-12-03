@@ -10,6 +10,8 @@ import java.util.LinkedList;
 import java.util.List;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.table.JTableHeader;
@@ -129,6 +131,7 @@ public class Appointment extends JFrame implements ActionListener {
         comboboxModel.addElement("All Status");
         comboboxModel.addElement("Pending");
         comboboxModel.addElement("Confirmed");
+        comboboxModel.addElement("Completed");
         comboboxModel.addElement("Cancelled");
 
         box = new JComboBox<>(comboboxModel);
@@ -193,6 +196,25 @@ public class Appointment extends JFrame implements ActionListener {
         addemergency.addActionListener(this);
         serveNext.addActionListener(this);
         back.addActionListener(this);
+        txtfield.addActionListener(e -> applyFilters());
+        box.addActionListener(e -> applyFilters());
+
+        txtfield.getDocument().addDocumentListener(new DocumentListener() {
+            @Override
+            public void insertUpdate(DocumentEvent e) {
+                applyFilters();
+            }
+
+            @Override
+            public void removeUpdate(DocumentEvent e) {
+                applyFilters();
+            }
+
+            @Override
+            public void changedUpdate(DocumentEvent e) {
+                applyFilters();
+            }
+        });
 
         loadAppointmentsFromDB();
     }
@@ -259,7 +281,6 @@ public class Appointment extends JFrame implements ActionListener {
         DefaultTableCellRenderer leftRenderer = new DefaultTableCellRenderer();
         leftRenderer.setHorizontalAlignment(SwingConstants.LEFT);
 
-        // Appointment ID, Patient ID, Doctor ID, Urgency, Status centered; Date & Time left-aligned
         tbl.getColumnModel().getColumn(0).setPreferredWidth(140);
         tbl.getColumnModel().getColumn(0).setCellRenderer(centerRenderer);
 
@@ -292,28 +313,71 @@ public class Appointment extends JFrame implements ActionListener {
         appointmentQueue = new AppointmentPriorityQueue();
         appointmentBST.clear();
         appointmentIDs.clear();
-        tablemodel.setRowCount(0);
 
         List<String[]> rows = appointmentDataAccess.getAllAppointments();
-        LinkedList<String[]> doneList = new LinkedList<>();
-
-        for (String[] row : rows) {
-            if (appointmentIDs.add(row[0])) {
-                appointmentList.add(row);
-                appointmentBST.insert(row);
-                if (row[5].equals("Cancelled") || row[5].equals("Completed")) {
-                    doneList.add(row);
-                } else {
-                    appointmentQueue.enqueue(row);
+        if (rows != null) {
+            for (String[] row : rows) {
+                if (row != null && row.length >= 6 && row[0] != null && appointmentIDs.add(row[0])) {
+                    appointmentList.add(row);
+                    appointmentBST.insert(row);
+                    if (!"Cancelled".equalsIgnoreCase(row[5]) && !"Completed".equalsIgnoreCase(row[5])) {
+                        appointmentQueue.enqueue(row);
+                    }
                 }
             }
         }
 
-        for (int i = 0; i < appointmentQueue.size(); i++) {
-            tablemodel.addRow(appointmentQueue.get(i));
+        applyFilters();
+    }
+
+    private void applyFilters() {
+        tablemodel.setRowCount(0);
+
+        String selectedStatus = box.getSelectedItem() != null
+                ? box.getSelectedItem().toString().trim()
+                : "All Status";
+        String query = txtfield.getText() != null
+                ? txtfield.getText().trim().toLowerCase()
+                : "";
+
+        LinkedList<String[]> orderedRows = new LinkedList<>();
+        LinkedList<String[]> doneRows = new LinkedList<>();
+
+        try {
+            for (int i = 0; i < appointmentQueue.size(); i++) {
+                String[] queuedRow = appointmentQueue.get(i);
+                if (queuedRow != null && queuedRow.length >= 6) {
+                    orderedRows.add(queuedRow);
+                }
+            }
+        } catch (Exception ex) {
+            ex.printStackTrace();
         }
-        for (String[] row : doneList) {
-            tablemodel.addRow(row);
+
+        for (String[] row : appointmentList) {
+            if (row != null && row.length >= 6) {
+                if ("Cancelled".equalsIgnoreCase(row[5]) || "Completed".equalsIgnoreCase(row[5])) {
+                    doneRows.add(row);
+                }
+            }
+        }
+        orderedRows.addAll(doneRows);
+
+        for (String[] row : orderedRows) {
+            String rowStatus = row[5] != null ? row[5].trim() : "";
+            String apptId = row[0] != null ? row[0].trim().toLowerCase() : "";
+            String patientId = row[1] != null ? row[1].trim().toLowerCase() : "";
+
+            boolean matchesStatus = "All Status".equalsIgnoreCase(selectedStatus)
+                    || selectedStatus.equalsIgnoreCase(rowStatus);
+
+            boolean matchesQuery = query.isEmpty()
+                    || apptId.contains(query)
+                    || patientId.contains(query);
+
+            if (matchesStatus && matchesQuery) {
+                tablemodel.addRow(row);
+            }
         }
     }
 
