@@ -30,6 +30,28 @@ public class DoctorsDB {
         return list;
     }
 
+    public List<String[]> getDistinctDoctors() throws SQLException {
+        List<String[]> list = new ArrayList<>();
+        String sql = """
+            SELECT DISTINCT doctor_id, name, specialty
+            FROM doctors
+            WHERE doctor_id IS NOT NULL AND TRIM(doctor_id) <> ''
+            ORDER BY name ASC, doctor_id ASC
+            """;
+        try (Connection conn = DBConnnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                list.add(new String[]{
+                    rs.getString("doctor_id"),
+                    rs.getString("name"),
+                    rs.getString("specialty")
+                });
+            }
+        }
+        return list;
+    }
+
     public List<String> getPatientsByDoctorId(String doctorId) throws SQLException {
         List<String> patientIds = new ArrayList<>();
         String sql = """
@@ -74,6 +96,71 @@ public class DoctorsDB {
             ps.setString(2, patientId);
             try (ResultSet rs = ps.executeQuery()) {
                 return rs.next();
+            }
+        }
+    }
+
+    public boolean assignPatientToDoctor(String doctorId, String patientId) throws SQLException {
+        if (doctorId == null || doctorId.isBlank() || patientId == null || patientId.isBlank()) {
+            return false;
+        }
+        String cleanDocId = doctorId.trim();
+        String cleanPatId = patientId.trim();
+
+        if (doctorPatientPairExists(cleanDocId, cleanPatId)) {
+            return true;
+        }
+
+        String selectSql = "SELECT name, specialty FROM doctors WHERE doctor_id = ? LIMIT 1";
+        String name = null;
+        String specialty = null;
+
+        try (Connection conn = DBConnnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(selectSql)) {
+            ps.setString(1, cleanDocId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    name = rs.getString("name");
+                    specialty = rs.getString("specialty");
+                } else {
+                    return false;
+                }
+            }
+        }
+
+        try (Connection conn = DBConnnection.getConnection()) {
+            conn.setAutoCommit(false);
+            try {
+                String updateNullSql = """
+                    UPDATE doctors
+                    SET patient_id = ?
+                    WHERE doctor_id = ? AND (patient_id IS NULL OR TRIM(patient_id) = '')
+                    LIMIT 1
+                    """;
+                int updated = 0;
+                try (PreparedStatement updPs = conn.prepareStatement(updateNullSql)) {
+                    updPs.setString(1, cleanPatId);
+                    updPs.setString(2, cleanDocId);
+                    updated = updPs.executeUpdate();
+                }
+
+                if (updated == 0) {
+                    String insertSql = "INSERT INTO doctors (doctor_id, name, specialty, patient_id) VALUES (?, ?, ?, ?)";
+                    try (PreparedStatement insPs = conn.prepareStatement(insertSql)) {
+                        insPs.setString(1, cleanDocId);
+                        insPs.setString(2, name);
+                        insPs.setString(3, specialty);
+                        insPs.setString(4, cleanPatId);
+                        insPs.executeUpdate();
+                    }
+                }
+                conn.commit();
+                return true;
+            } catch (SQLException ex) {
+                conn.rollback();
+                throw ex;
+            } finally {
+                conn.setAutoCommit(true);
             }
         }
     }

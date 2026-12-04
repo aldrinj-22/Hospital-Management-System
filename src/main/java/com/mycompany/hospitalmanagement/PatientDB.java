@@ -27,6 +27,25 @@ public class PatientDB {
         return list;
     }
 
+    public String[] getPatientById(String id) throws SQLException {
+        String sql = "SELECT patient_id, name, age, medical_history FROM patients WHERE patient_id = ?";
+        try (Connection conn = DBConnnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, id);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    return new String[]{
+                        rs.getString("patient_id"),
+                        rs.getString("name"),
+                        String.valueOf(rs.getInt("age")),
+                        rs.getString("medical_history")
+                    };
+                }
+            }
+        }
+        return null;
+    }
+
     public boolean idExists(String id, String excludeId) throws SQLException {
         String sql = (excludeId == null)
                 ? "SELECT 1 FROM patients WHERE patient_id = ?"

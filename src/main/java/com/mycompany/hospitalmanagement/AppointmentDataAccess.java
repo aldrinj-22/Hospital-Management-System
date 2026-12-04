@@ -34,7 +34,7 @@ public class AppointmentDataAccess {
     public List<String[]> getAllAppointments() {
         List<String[]> list = new ArrayList<>();
         String sql = "SELECT appointment_id, patient_id, doctor_id, date_time, urgency, status " +
-                     "FROM appointments";
+                     "FROM appointments ORDER BY date_time ASC, appointment_id ASC";
 
         try (Connection conn = DBConnnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql);

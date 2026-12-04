@@ -34,6 +34,8 @@ public class Appointment extends JFrame implements ActionListener {
     private static final Color TEXT_MUTED = new Color(100, 116, 139);
     private static final Color BORDER_COLOR = new Color(203, 213, 225);
 
+    private static Appointment currentInstance;
+
     private LinkedList<String[]> appointmentList;
     private AppointmentPriorityQueue appointmentQueue;
     private final RecordBST<String[], String> appointmentBST;
@@ -48,7 +50,14 @@ public class Appointment extends JFrame implements ActionListener {
     private JButton add, resched, cancel, addemergency, serveNext, back;
     private JTable table;
 
+    public static void refreshIfOpen() {
+        if (currentInstance != null && currentInstance.isDisplayable()) {
+            SwingUtilities.invokeLater(currentInstance::loadAppointmentsFromDB);
+        }
+    }
+
     Appointment() {
+        currentInstance = this;
         appointmentList = new LinkedList<>();
         appointmentQueue = new AppointmentPriorityQueue();
         appointmentBST = new RecordBST<>(
@@ -69,7 +78,6 @@ public class Appointment extends JFrame implements ActionListener {
         rootPanel.setBorder(new EmptyBorder(20, 24, 20, 24));
         setContentPane(rootPanel);
 
-        // Header Card
         JPanel headerPanel = createCardPanel(new BorderLayout(0, 4), new EmptyBorder(14, 20, 14, 20));
         label = new JLabel("HOSPITAL MANAGEMENT SYSTEM - APPOINTMENT DASHBOARD");
         label.setFont(new Font("Segoe UI", Font.BOLD, 20));
@@ -83,13 +91,11 @@ public class Appointment extends JFrame implements ActionListener {
         headerPanel.add(subtitle, BorderLayout.SOUTH);
         rootPanel.add(headerPanel, BorderLayout.NORTH);
 
-        // Center Workspace: Controls Card + Table Card
         JPanel centerPanel = new JPanel(new BorderLayout(0, 14));
         centerPanel.setOpaque(false);
 
         JPanel controlsCard = createCardPanel(new BorderLayout(0, 12), new EmptyBorder(16, 20, 16, 20));
 
-        // Top Action Buttons Row
         JPanel topButtonsPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
         topButtonsPanel.setOpaque(false);
 
@@ -105,7 +111,6 @@ public class Appointment extends JFrame implements ActionListener {
 
         controlsCard.add(topButtonsPanel, BorderLayout.NORTH);
 
-        // Search & Filter Row
         JPanel filterPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
         filterPanel.setOpaque(false);
 
@@ -148,7 +153,6 @@ public class Appointment extends JFrame implements ActionListener {
         controlsCard.add(filterPanel, BorderLayout.SOUTH);
         centerPanel.add(controlsCard, BorderLayout.NORTH);
 
-        // Table Card
         JPanel tableCard = createCardPanel(new BorderLayout(), new EmptyBorder(14, 16, 14, 16));
 
         tablemodel = new DefaultTableModel(
@@ -172,7 +176,6 @@ public class Appointment extends JFrame implements ActionListener {
         centerPanel.add(tableCard, BorderLayout.CENTER);
         rootPanel.add(centerPanel, BorderLayout.CENTER);
 
-        // Bottom Footer Bar: Queue Action on Left, Back on Right
         JPanel footerPanel = new JPanel(new BorderLayout());
         footerPanel.setOpaque(false);
 

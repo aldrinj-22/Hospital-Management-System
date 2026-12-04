@@ -25,7 +25,6 @@ public class AppointmentPriorityQueue {
         }
     }
 
-    // Insert the appointment in the right place based on its urgency (row[4])
     public void enqueue(String[] row) {
         int newPriority = getPriority(row[4]);
 
@@ -38,7 +37,6 @@ public class AppointmentPriorityQueue {
         queue.addLast(row);
     }
 
-    // Remove and return the appointment with the highest priority
     public String[] dequeue() {
         if (queue.isEmpty()) {
             return null;
@@ -46,7 +44,6 @@ public class AppointmentPriorityQueue {
         return queue.removeFirst();
     }
 
-    // Find an appointment by its ID
     public String[] find(String appointmentID) {
         for (int i = 0; i < queue.size(); i++) {
             if (queue.get(i)[0].equals(appointmentID)) {
@@ -56,7 +53,6 @@ public class AppointmentPriorityQueue {
         return null;
     }
 
-    // Remove an appointment by its ID (used by the Cancel button)
     public String[] remove(String appointmentID) {
         for (int i = 0; i < queue.size(); i++) {
             if (queue.get(i)[0].equals(appointmentID)) {

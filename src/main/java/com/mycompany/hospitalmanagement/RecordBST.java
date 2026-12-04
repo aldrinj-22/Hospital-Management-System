@@ -3,6 +3,7 @@ package com.mycompany.hospitalmanagement;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 import java.util.function.Function;
 
 public class RecordBST<T, K> {
@@ -22,12 +23,16 @@ public class RecordBST<T, K> {
     private final Comparator<K> keyComparator;
 
     public RecordBST(Function<T, K> keyExtractor, Comparator<K> keyComparator) {
-        this.keyExtractor = keyExtractor;
-        this.keyComparator = keyComparator;
+        this.keyExtractor = Objects.requireNonNull(keyExtractor, "keyExtractor must not be null");
+        this.keyComparator = Objects.requireNonNull(keyComparator, "keyComparator must not be null");
     }
 
     public void clear() {
         root = null;
+    }
+
+    public boolean isEmpty() {
+        return root == null;
     }
 
     public void insert(T item) {
@@ -78,6 +83,46 @@ public class RecordBST<T, K> {
         } else {
             return searchRec(current.right, targetKey);
         }
+    }
+
+    public void delete(K targetKey) {
+        if (targetKey == null) {
+            return;
+        }
+        root = deleteRec(root, targetKey);
+    }
+
+    private Node<T> deleteRec(Node<T> current, K targetKey) {
+        if (current == null) {
+            return null;
+        }
+
+        K currentKey = keyExtractor.apply(current.data);
+        int cmp = keyComparator.compare(targetKey, currentKey);
+
+        if (cmp < 0) {
+            current.left = deleteRec(current.left, targetKey);
+        } else if (cmp > 0) {
+            current.right = deleteRec(current.right, targetKey);
+        } else {
+            if (current.left == null) {
+                return current.right;
+            }
+            if (current.right == null) {
+                return current.left;
+            }
+            Node<T> minNode = findMin(current.right);
+            current.data = minNode.data;
+            current.right = deleteRec(current.right, keyExtractor.apply(minNode.data));
+        }
+        return current;
+    }
+
+    private Node<T> findMin(Node<T> node) {
+        while (node.left != null) {
+            node = node.left;
+        }
+        return node;
     }
 
     public List<T> inOrderTraversal() {

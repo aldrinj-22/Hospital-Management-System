@@ -76,7 +76,6 @@ public class Doctor extends JFrame implements ActionListener {
         rootPanel.setBorder(new EmptyBorder(20, 24, 20, 24));
         setContentPane(rootPanel);
 
-        // Top Header Card
         JPanel headerPanel = createCardPanel(new BorderLayout(0, 4), new EmptyBorder(14, 20, 14, 20));
         title = new JLabel("DOCTORS MANAGEMENT");
         title.setFont(new Font("Segoe UI", Font.BOLD, 20));
@@ -90,13 +89,11 @@ public class Doctor extends JFrame implements ActionListener {
         headerPanel.add(subtitle, BorderLayout.SOUTH);
         rootPanel.add(headerPanel, BorderLayout.NORTH);
 
-        // Center Workspace: Form + Buttons on top, Table below
         JPanel centerPanel = new JPanel(new BorderLayout(0, 14));
         centerPanel.setOpaque(false);
 
         JPanel topCard = createCardPanel(new BorderLayout(0, 14), new EmptyBorder(18, 20, 18, 20));
 
-        // Form Grid
         JPanel formPanel = new JPanel(new GridBagLayout());
         formPanel.setOpaque(false);
         GridBagConstraints gbc = new GridBagConstraints();
@@ -121,7 +118,6 @@ public class Doctor extends JFrame implements ActionListener {
 
         topCard.add(formPanel, BorderLayout.CENTER);
 
-        // Aligned Action Button Row
         JPanel actionPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 10, 0));
         actionPanel.setOpaque(false);
 
@@ -138,7 +134,6 @@ public class Doctor extends JFrame implements ActionListener {
         topCard.add(actionPanel, BorderLayout.SOUTH);
         centerPanel.add(topCard, BorderLayout.NORTH);
 
-        // Table Card
         JPanel tableCard = createCardPanel(new BorderLayout(), new EmptyBorder(14, 16, 14, 16));
 
         String[] columnNames = {"Doctor Name", "Doctor ID", "Specialty", "Patient ID"};
@@ -161,7 +156,6 @@ public class Doctor extends JFrame implements ActionListener {
         centerPanel.add(tableCard, BorderLayout.CENTER);
         rootPanel.add(centerPanel, BorderLayout.CENTER);
 
-        // Bottom Footer Bar
         JPanel footerPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
         footerPanel.setOpaque(false);
 
@@ -171,7 +165,6 @@ public class Doctor extends JFrame implements ActionListener {
 
         rootPanel.add(footerPanel, BorderLayout.SOUTH);
 
-        // Listeners
         add.addActionListener(this);
         update.addActionListener(this);
         delete.addActionListener(this);
