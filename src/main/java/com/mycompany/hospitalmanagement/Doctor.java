@@ -6,8 +6,12 @@ import java.awt.event.ActionListener;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.LinkedList;
+import java.util.List;
+import java.util.Set;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import javax.swing.table.DefaultTableCellRenderer;
@@ -102,12 +106,13 @@ public class Doctor extends JFrame implements ActionListener {
         name = createFieldLabel("Doctor's Name:");
         id = createFieldLabel("Doctor's ID:");
         specialty = createFieldLabel("Doctor's Specialty:");
-        patientid = createFieldLabel("Patient ID:");
+        patientid = createFieldLabel("Patient IDs:");
 
         txtname = createInputField();
         txtid = createInputField();
         txtspecialty = createInputField();
         txtpatient = createInputField();
+        txtpatient.setToolTipText("Optional: enter comma-separated Patient IDs (e.g., P001, P002) or leave blank");
 
         addFormRow(formPanel, gbc, 0, name, txtname);
         addFormRow(formPanel, gbc, 1, id, txtid);
@@ -176,18 +181,60 @@ public class Doctor extends JFrame implements ActionListener {
         table.getSelectionModel().addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting() && table.getSelectedRow() != -1) {
                 int row = table.getSelectedRow();
-                txtname.setText(model.getValueAt(row, 0).toString());
-                txtid.setText(model.getValueAt(row, 1).toString());
-                txtspecialty.setText(model.getValueAt(row, 2).toString());
-                txtpatient.setText(model.getValueAt(row, 3).toString());
+                String docName = safeCellString(row, 0);
+                String docId = safeCellString(row, 1);
+                String docSpecialty = safeCellString(row, 2);
+                String selectedPatient = safeCellString(row, 3);
+
+                txtname.setText(docName);
+                txtid.setText(docId);
+                txtspecialty.setText(docSpecialty);
+
+                List<String> allPatientsForDoc = getPatientsForDoctor(docId, selectedPatient);
+                txtpatient.setText(allPatientsForDoc.isEmpty() ? selectedPatient : String.join(", ", allPatientsForDoc));
             }
         });
 
         loadDoctorsFromDb();
     }
 
+    private String safeCellString(int row, int col) {
+        Object val = model.getValueAt(row, col);
+        return val == null ? "" : val.toString();
+    }
+
     private boolean isValidPatientId(String value) {
         return value != null && value.matches(PATIENT_ID_PATTERN);
+    }
+
+    private List<String> parseAndValidatePatientIds(String rawInput) {
+        List<String> parsedIds = new ArrayList<>();
+        if (rawInput == null || rawInput.trim().isEmpty()) {
+            return parsedIds;
+        }
+
+        Set<String> seenIds = new LinkedHashSet<>();
+
+        for (String part : rawInput.split("[,;\\r\\n]+")) {
+            String candidate = part.trim();
+            if (candidate.isEmpty()) {
+                continue;
+            }
+            if (!isValidPatientId(candidate)) {
+                JOptionPane.showMessageDialog(
+                        this,
+                        "Invalid Patient ID \"" + candidate + "\". Patient IDs may only contain letters, numbers, hyphens (-), or underscores (_).",
+                        "Input Error",
+                        JOptionPane.ERROR_MESSAGE
+                );
+                return null;
+            }
+            if (seenIds.add(candidate)) {
+                parsedIds.add(candidate);
+            }
+        }
+
+        return parsedIds;
     }
 
     private JPanel createCardPanel(LayoutManager layout, EmptyBorder padding) {
@@ -305,10 +352,10 @@ public class Doctor extends JFrame implements ActionListener {
             model.setRowCount(0);
 
             for (String[] row : doctorRepository.getAllDoctors()) {
-                if (doctorIDs.add(row[1])) {
-                    linkedList.add(row);
+                linkedList.add(row);
+                model.addRow(row);
+                if (row[1] != null && doctorIDs.add(row[1])) {
                     doctorBST.insert(row);
-                    model.addRow(row);
                 }
             }
         } catch (SQLException ex) {
@@ -316,9 +363,30 @@ public class Doctor extends JFrame implements ActionListener {
         }
     }
 
+    private List<String> getPatientsForDoctor(String doctorId, String fallbackPatientId) {
+        List<String> patients = new ArrayList<>();
+        HashSet<String> seen = new HashSet<>();
+
+        for (String[] row : linkedList) {
+            if (row[1] != null && row[1].equalsIgnoreCase(doctorId)) {
+                String pid = row[3] == null ? "" : row[3].trim();
+                if (!pid.isEmpty() && seen.add(pid)) {
+                    patients.add(pid);
+                }
+            }
+        }
+
+        if (patients.isEmpty() && fallbackPatientId != null && !fallbackPatientId.trim().isEmpty()) {
+            patients.add(fallbackPatientId.trim());
+        }
+
+        return patients;
+    }
+
     private int findTableRowByDoctorId(String doctorId) {
         for (int i = 0; i < model.getRowCount(); i++) {
-            if (model.getValueAt(i, 1).toString().equalsIgnoreCase(doctorId)) {
+            Object val = model.getValueAt(i, 1);
+            if (val != null && val.toString().equalsIgnoreCase(doctorId)) {
                 return i;
             }
         }
@@ -342,12 +410,21 @@ public class Doctor extends JFrame implements ActionListener {
                 table.setRowSelectionInterval(rowIndex, rowIndex);
                 table.scrollRectToVisible(table.getCellRect(rowIndex, 0, true));
             }
-            txtname.setText(foundDoctor[0]);
-            txtid.setText(foundDoctor[1]);
-            txtspecialty.setText(foundDoctor[2]);
-            txtpatient.setText(foundDoctor[3]);
 
-            DoctorDetailsDialog detailsDialog = new DoctorDetailsDialog(this, foundDoctor);
+            List<String> doctorPatients;
+            try {
+                doctorPatients = doctorRepository.getPatientsByDoctorId(foundDoctor[1]);
+            } catch (SQLException ex) {
+                doctorPatients = getPatientsForDoctor(foundDoctor[1], foundDoctor[3]);
+            }
+
+            String fallbackPatient = foundDoctor[3] == null ? "" : foundDoctor[3];
+            txtname.setText(foundDoctor[0] == null ? "" : foundDoctor[0]);
+            txtid.setText(foundDoctor[1] == null ? "" : foundDoctor[1]);
+            txtspecialty.setText(foundDoctor[2] == null ? "" : foundDoctor[2]);
+            txtpatient.setText(doctorPatients.isEmpty() ? fallbackPatient : String.join(", ", doctorPatients));
+
+            DoctorDetailsDialog detailsDialog = new DoctorDetailsDialog(this, foundDoctor, doctorPatients);
             detailsDialog.setVisible(true);
         } else {
             JOptionPane.showMessageDialog(this, "Doctor not found.", "Search Result", JOptionPane.INFORMATION_MESSAGE);
@@ -355,13 +432,23 @@ public class Doctor extends JFrame implements ActionListener {
     }
 
     private void openUpdateDialog(int row) {
-        String currentName = model.getValueAt(row, 0).toString();
-        String oldDocId = model.getValueAt(row, 1).toString();
-        String currentSpecialty = model.getValueAt(row, 2).toString();
-        String currentPatientId = model.getValueAt(row, 3).toString();
+        String currentName = safeCellString(row, 0);
+        String oldDocId = safeCellString(row, 1);
+        String currentSpecialty = safeCellString(row, 2);
+        String selectedPatientId = safeCellString(row, 3);
+
+        List<String> existingPatients;
+        try {
+            existingPatients = doctorRepository.getPatientsByDoctorId(oldDocId);
+        } catch (SQLException ex) {
+            existingPatients = getPatientsForDoctor(oldDocId, selectedPatientId);
+        }
+        String initialPatientsText = existingPatients.isEmpty()
+                ? selectedPatientId
+                : String.join(", ", existingPatients);
 
         UpdateDoctorDialog dialog = new UpdateDoctorDialog(
-                this, currentName, oldDocId, currentSpecialty, currentPatientId
+                this, currentName, oldDocId, currentSpecialty, initialPatientsText
         );
         dialog.setVisible(true);
 
@@ -370,15 +457,21 @@ public class Doctor extends JFrame implements ActionListener {
         }
 
         try {
-            doctorRepository.updateDoctor(
+            doctorRepository.replaceDoctorPatients(
                     dialog.getDoctorName(),
                     dialog.getDoctorId(),
                     dialog.getSpecialty(),
-                    dialog.getPatientId(),
+                    dialog.getPatientIds(),
                     oldDocId
             );
             loadDoctorsFromDb();
-            JOptionPane.showMessageDialog(this, "Doctor updated successfully!");
+            int count = dialog.getPatientIds().size();
+            JOptionPane.showMessageDialog(
+                    this,
+                    count == 0
+                            ? "Doctor updated with no assigned patients!"
+                            : "Doctor updated successfully with " + count + " patient(s)!"
+            );
             clearFields();
         } catch (SQLException ex) {
             JOptionPane.showMessageDialog(this, "Database error: " + ex.getMessage(), "Database Error", JOptionPane.ERROR_MESSAGE);
@@ -388,26 +481,56 @@ public class Doctor extends JFrame implements ActionListener {
     @Override
     public void actionPerformed(ActionEvent e) {
         if (e.getSource() == add) {
-            String doctorName = txtname.getText().trim(), doctorID = txtid.getText().trim();
-            String doctorSpecialty = txtspecialty.getText().trim(), patientID = txtpatient.getText().trim();
+            String doctorName = txtname.getText().trim();
+            String doctorID = txtid.getText().trim();
+            String doctorSpecialty = txtspecialty.getText().trim();
 
-            if (doctorName.isEmpty() || doctorID.isEmpty() || doctorSpecialty.isEmpty() || patientID.isEmpty()) {
-                JOptionPane.showMessageDialog(this, "Please fill in all information.", "Input Error", JOptionPane.ERROR_MESSAGE);
-            } else if (!isValidPatientId(patientID)) {
-                JOptionPane.showMessageDialog(this, "Patient ID may only contain letters, numbers, hyphens (-), or underscores (_).", "Input Error", JOptionPane.ERROR_MESSAGE);
-            } else {
-                try {
-                    if (doctorIDs.contains(doctorID) || doctorRepository.idExists(doctorID, null)) {
+            if (doctorName.isEmpty() || doctorID.isEmpty() || doctorSpecialty.isEmpty()) {
+                JOptionPane.showMessageDialog(this, "Please fill in Doctor Name, Doctor ID, and Specialty.", "Input Error", JOptionPane.ERROR_MESSAGE);
+                return;
+            }
+
+            List<String> patientIds = parseAndValidatePatientIds(txtpatient.getText());
+            if (patientIds == null) {
+                return;
+            }
+
+            try {
+                boolean exists = doctorIDs.contains(doctorID) || doctorRepository.idExists(doctorID, null);
+                if (exists) {
+                    if (patientIds.isEmpty()) {
                         JOptionPane.showMessageDialog(this, "Doctor ID already exists.", "Input Error", JOptionPane.ERROR_MESSAGE);
-                    } else {
-                        doctorRepository.addDoctor(doctorName, doctorID, doctorSpecialty, patientID);
-                        loadDoctorsFromDb();
-                        JOptionPane.showMessageDialog(this, "Doctor added successfully!");
-                        clearFields();
+                        return;
                     }
-                } catch (SQLException ex) {
-                    JOptionPane.showMessageDialog(this, "Database error: " + ex.getMessage(), "Database Error", JOptionPane.ERROR_MESSAGE);
+
+                    List<String> newPatientsToAdd = new ArrayList<>();
+                    for (String pid : patientIds) {
+                        if (!doctorRepository.doctorPatientPairExists(doctorID, pid)) {
+                            newPatientsToAdd.add(pid);
+                        }
+                    }
+
+                    if (newPatientsToAdd.isEmpty()) {
+                        JOptionPane.showMessageDialog(this, "All entered Patient IDs are already assigned to Doctor ID " + doctorID + ".", "Duplicate Assignment", JOptionPane.INFORMATION_MESSAGE);
+                        return;
+                    }
+
+                    int addedCount = doctorRepository.addDoctorWithPatients(doctorName, doctorID, doctorSpecialty, newPatientsToAdd);
+                    loadDoctorsFromDb();
+                    JOptionPane.showMessageDialog(this, "Added " + addedCount + " new patient(s) to Doctor ID " + doctorID + ".");
+                    clearFields();
+                } else {
+                    int addedCount = doctorRepository.addDoctorWithPatients(doctorName, doctorID, doctorSpecialty, patientIds);
+                    loadDoctorsFromDb();
+                    if (patientIds.isEmpty()) {
+                        JOptionPane.showMessageDialog(this, "Doctor added without assigned patients!");
+                    } else {
+                        JOptionPane.showMessageDialog(this, "Doctor added with " + addedCount + " patient(s)!");
+                    }
+                    clearFields();
                 }
+            } catch (SQLException ex) {
+                JOptionPane.showMessageDialog(this, "Database error: " + ex.getMessage(), "Database Error", JOptionPane.ERROR_MESSAGE);
             }
 
         } else if (e.getSource() == delete) {
@@ -416,7 +539,7 @@ public class Doctor extends JFrame implements ActionListener {
                 int confirm = JOptionPane.showConfirmDialog(this, "Are you sure you want to delete this doctor?", "Confirm Delete", JOptionPane.YES_NO_OPTION);
                 if (confirm == JOptionPane.YES_OPTION) {
                     try {
-                        doctorRepository.deleteDoctor(model.getValueAt(row, 1).toString());
+                        doctorRepository.deleteDoctor(safeCellString(row, 1));
                         loadDoctorsFromDb();
                         clearFields();
                         JOptionPane.showMessageDialog(this, "Doctor deleted successfully!");
@@ -525,11 +648,11 @@ public class Doctor extends JFrame implements ActionListener {
 
     private class DoctorDetailsDialog extends JDialog {
 
-        public DoctorDetailsDialog(Frame owner, String[] doctorRow) {
+        public DoctorDetailsDialog(Frame owner, String[] doctorRow, List<String> assignedPatients) {
             super(owner, "Doctor Details - " + doctorRow[1], true);
 
-            setSize(460, 320);
-            setMinimumSize(new Dimension(420, 300));
+            setSize(480, 410);
+            setMinimumSize(new Dimension(430, 360));
             setLocationRelativeTo(owner);
             setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
 
@@ -538,20 +661,53 @@ public class Doctor extends JFrame implements ActionListener {
             root.setBorder(new EmptyBorder(16, 18, 16, 18));
             setContentPane(root);
 
-            JPanel card = createCardPanel(new BorderLayout(0, 14), new EmptyBorder(16, 18, 16, 18));
+            JPanel card = createCardPanel(new BorderLayout(0, 12), new EmptyBorder(16, 18, 16, 18));
 
             JPanel form = new JPanel(new GridBagLayout());
             form.setOpaque(false);
             GridBagConstraints gbc = new GridBagConstraints();
-            gbc.insets = new Insets(6, 4, 6, 10);
+            gbc.insets = new Insets(5, 4, 5, 10);
             gbc.fill = GridBagConstraints.HORIZONTAL;
 
             addFormRow(form, gbc, 0, createFieldLabel("Doctor's Name:"), createReadOnlyField(doctorRow[0]));
             addFormRow(form, gbc, 1, createFieldLabel("Doctor's ID:"), createReadOnlyField(doctorRow[1]));
             addFormRow(form, gbc, 2, createFieldLabel("Doctor's Specialty:"), createReadOnlyField(doctorRow[2]));
-            addFormRow(form, gbc, 3, createFieldLabel("Patient ID:"), createReadOnlyField(doctorRow[3]));
 
-            card.add(form, BorderLayout.CENTER);
+            JPanel patientsSection = new JPanel(new BorderLayout(0, 6));
+            patientsSection.setOpaque(false);
+
+            JLabel patientsLabel = new JLabel("Assigned Patients (" + assignedPatients.size() + "):");
+            patientsLabel.setFont(new Font("Segoe UI", Font.BOLD, 13));
+            patientsLabel.setForeground(TEXT_DARK);
+
+            DefaultListModel<String> listModel = new DefaultListModel<>();
+            if (assignedPatients.isEmpty()) {
+                listModel.addElement("No patients assigned to this doctor.");
+            } else {
+                for (String pid : assignedPatients) {
+                    listModel.addElement("Patient ID: " + pid);
+                }
+            }
+
+            JList<String> patientList = new JList<>(listModel);
+            patientList.setFont(new Font("Segoe UI", Font.PLAIN, 13));
+            patientList.setForeground(TEXT_DARK);
+            patientList.setBackground(new Color(248, 250, 252));
+            patientList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+
+            JScrollPane listScroll = new JScrollPane(patientList);
+            listScroll.setBorder(BorderFactory.createLineBorder(BORDER_COLOR, 1));
+            listScroll.setPreferredSize(new Dimension(0, 110));
+
+            patientsSection.add(patientsLabel, BorderLayout.NORTH);
+            patientsSection.add(listScroll, BorderLayout.CENTER);
+
+            JPanel centerContent = new JPanel(new BorderLayout(0, 10));
+            centerContent.setOpaque(false);
+            centerContent.add(form, BorderLayout.NORTH);
+            centerContent.add(patientsSection, BorderLayout.CENTER);
+
+            card.add(centerContent, BorderLayout.CENTER);
 
             JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
             buttons.setOpaque(false);
@@ -568,7 +724,7 @@ public class Doctor extends JFrame implements ActionListener {
 
         private JTextField createReadOnlyField(String value) {
             JTextField field = createInputField();
-            field.setText(value);
+            field.setText(value == null ? "" : value);
             field.setEditable(false);
             field.setBackground(new Color(248, 250, 252));
             return field;
@@ -587,9 +743,9 @@ public class Doctor extends JFrame implements ActionListener {
         private String doctorName;
         private String doctorId;
         private String specialty;
-        private String patientId;
+        private List<String> patientIds;
 
-        public UpdateDoctorDialog(Frame owner, String docName, String docId, String docSpecialty, String patId) {
+        public UpdateDoctorDialog(Frame owner, String docName, String docId, String docSpecialty, String patIdsText) {
             super(owner, "Update Doctor - " + docId, true);
             this.originalDocId = docId;
 
@@ -621,12 +777,13 @@ public class Doctor extends JFrame implements ActionListener {
             dialogSpecialtyField.setText(docSpecialty);
 
             dialogPatientField = createInputField();
-            dialogPatientField.setText(patId);
+            dialogPatientField.setText(patIdsText);
+            dialogPatientField.setToolTipText("Optional: separate multiple Patient IDs with commas (e.g., P001, P002)");
 
             addFormRow(form, gbc, 0, createFieldLabel("Doctor's Name:"), dialogNameField);
             addFormRow(form, gbc, 1, createFieldLabel("Doctor's ID:"), dialogIdField);
             addFormRow(form, gbc, 2, createFieldLabel("Doctor's Specialty:"), dialogSpecialtyField);
-            addFormRow(form, gbc, 3, createFieldLabel("Patient ID:"), dialogPatientField);
+            addFormRow(form, gbc, 3, createFieldLabel("Patient IDs:"), dialogPatientField);
 
             card.add(form, BorderLayout.CENTER);
 
@@ -652,15 +809,14 @@ public class Doctor extends JFrame implements ActionListener {
             String newName = dialogNameField.getText().trim();
             String newId = dialogIdField.getText().trim();
             String newSpecialty = dialogSpecialtyField.getText().trim();
-            String newPatientId = dialogPatientField.getText().trim();
 
-            if (newName.isEmpty() || newId.isEmpty() || newSpecialty.isEmpty() || newPatientId.isEmpty()) {
-                JOptionPane.showMessageDialog(this, "Please fill in all information.", "Input Error", JOptionPane.ERROR_MESSAGE);
+            if (newName.isEmpty() || newId.isEmpty() || newSpecialty.isEmpty()) {
+                JOptionPane.showMessageDialog(this, "Please fill in Doctor Name, Doctor ID, and Specialty.", "Input Error", JOptionPane.ERROR_MESSAGE);
                 return;
             }
 
-            if (!isValidPatientId(newPatientId)) {
-                JOptionPane.showMessageDialog(this, "Patient ID may only contain letters, numbers, hyphens (-), or underscores (_).", "Input Error", JOptionPane.ERROR_MESSAGE);
+            List<String> parsedPatients = parseAndValidatePatientIds(dialogPatientField.getText());
+            if (parsedPatients == null) {
                 return;
             }
 
@@ -682,7 +838,7 @@ public class Doctor extends JFrame implements ActionListener {
             this.doctorName = newName;
             this.doctorId = newId;
             this.specialty = newSpecialty;
-            this.patientId = newPatientId;
+            this.patientIds = parsedPatients;
             this.saved = true;
             dispose();
         }
@@ -703,8 +859,8 @@ public class Doctor extends JFrame implements ActionListener {
             return specialty;
         }
 
-        public String getPatientId() {
-            return patientId;
+        public List<String> getPatientIds() {
+            return patientIds;
         }
     }
 }
