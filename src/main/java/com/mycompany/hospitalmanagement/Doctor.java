@@ -325,6 +325,35 @@ public class Doctor extends JFrame implements ActionListener {
         return -1;
     }
 
+    private void openSearchDialog() {
+        SearchDoctorDialog searchDialog = new SearchDoctorDialog(this);
+        searchDialog.setVisible(true);
+
+        if (!searchDialog.isSubmitted()) {
+            return;
+        }
+
+        String doctorID = searchDialog.getSearchId();
+        String[] foundDoctor = doctorBST.search(doctorID);
+
+        if (foundDoctor != null) {
+            int rowIndex = findTableRowByDoctorId(foundDoctor[1]);
+            if (rowIndex != -1) {
+                table.setRowSelectionInterval(rowIndex, rowIndex);
+                table.scrollRectToVisible(table.getCellRect(rowIndex, 0, true));
+            }
+            txtname.setText(foundDoctor[0]);
+            txtid.setText(foundDoctor[1]);
+            txtspecialty.setText(foundDoctor[2]);
+            txtpatient.setText(foundDoctor[3]);
+
+            DoctorDetailsDialog detailsDialog = new DoctorDetailsDialog(this, foundDoctor);
+            detailsDialog.setVisible(true);
+        } else {
+            JOptionPane.showMessageDialog(this, "Doctor not found.", "Search Result", JOptionPane.INFORMATION_MESSAGE);
+        }
+    }
+
     private void openUpdateDialog(int row) {
         String currentName = model.getValueAt(row, 0).toString();
         String oldDocId = model.getValueAt(row, 1).toString();
@@ -408,25 +437,7 @@ public class Doctor extends JFrame implements ActionListener {
             }
 
         } else if (e.getSource() == search) {
-            String doctorID = txtid.getText().trim();
-            if (doctorID.isEmpty()) {
-                JOptionPane.showMessageDialog(this, "Please enter the Doctor's ID.", "Input Error", JOptionPane.ERROR_MESSAGE);
-            } else {
-                String[] foundDoctor = doctorBST.search(doctorID);
-                if (foundDoctor != null) {
-                    int rowIndex = findTableRowByDoctorId(foundDoctor[1]);
-                    if (rowIndex != -1) {
-                        table.setRowSelectionInterval(rowIndex, rowIndex);
-                        table.scrollRectToVisible(table.getCellRect(rowIndex, 0, true));
-                    }
-                    txtname.setText(foundDoctor[0]);
-                    txtid.setText(foundDoctor[1]);
-                    txtspecialty.setText(foundDoctor[2]);
-                    txtpatient.setText(foundDoctor[3]);
-                } else {
-                    JOptionPane.showMessageDialog(this, "Doctor not found.", "Search Result", JOptionPane.INFORMATION_MESSAGE);
-                }
-            }
+            openSearchDialog();
 
         } else if (e.getSource() == back) {
             dispose();
@@ -439,6 +450,129 @@ public class Doctor extends JFrame implements ActionListener {
         txtspecialty.setText("");
         txtpatient.setText("");
         table.clearSelection();
+    }
+
+    private class SearchDoctorDialog extends JDialog {
+
+        private final JTextField searchField;
+        private boolean submitted = false;
+        private String searchId;
+
+        public SearchDoctorDialog(Frame owner) {
+            super(owner, "Search Doctor", true);
+
+            setSize(420, 210);
+            setMinimumSize(new Dimension(380, 195));
+            setLocationRelativeTo(owner);
+            setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
+
+            JPanel root = new JPanel(new BorderLayout(0, 12));
+            root.setBackground(BG_COLOR);
+            root.setBorder(new EmptyBorder(16, 18, 16, 18));
+            setContentPane(root);
+
+            JPanel card = createCardPanel(new BorderLayout(0, 14), new EmptyBorder(16, 18, 16, 18));
+
+            JPanel form = new JPanel(new GridBagLayout());
+            form.setOpaque(false);
+            GridBagConstraints gbc = new GridBagConstraints();
+            gbc.insets = new Insets(6, 4, 6, 10);
+            gbc.fill = GridBagConstraints.HORIZONTAL;
+
+            searchField = createInputField();
+            searchField.addActionListener(ev -> submitSearch());
+            addFormRow(form, gbc, 0, createFieldLabel("Doctor's ID:"), searchField);
+
+            card.add(form, BorderLayout.CENTER);
+
+            JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+            buttons.setOpaque(false);
+
+            JButton cancelBtn = createActionButton("Cancel", NEUTRAL_BG, TEXT_DARK, NEUTRAL_HOVER, NEUTRAL_BG);
+            JButton okBtn = createActionButton("Search", PRIMARY_COLOR, Color.WHITE, PRIMARY_HOVER, PRIMARY_COLOR);
+
+            cancelBtn.addActionListener(ev -> dispose());
+            okBtn.addActionListener(ev -> submitSearch());
+
+            buttons.add(cancelBtn);
+            buttons.add(okBtn);
+
+            card.add(buttons, BorderLayout.SOUTH);
+            root.add(card, BorderLayout.CENTER);
+
+            getRootPane().setDefaultButton(okBtn);
+        }
+
+        private void submitSearch() {
+            String value = searchField.getText().trim();
+            if (value.isEmpty()) {
+                JOptionPane.showMessageDialog(this, "Please enter the Doctor's ID.", "Input Error", JOptionPane.ERROR_MESSAGE);
+                return;
+            }
+            this.searchId = value;
+            this.submitted = true;
+            dispose();
+        }
+
+        public boolean isSubmitted() {
+            return submitted;
+        }
+
+        public String getSearchId() {
+            return searchId;
+        }
+    }
+
+    private class DoctorDetailsDialog extends JDialog {
+
+        public DoctorDetailsDialog(Frame owner, String[] doctorRow) {
+            super(owner, "Doctor Details - " + doctorRow[1], true);
+
+            setSize(460, 320);
+            setMinimumSize(new Dimension(420, 300));
+            setLocationRelativeTo(owner);
+            setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
+
+            JPanel root = new JPanel(new BorderLayout(0, 12));
+            root.setBackground(BG_COLOR);
+            root.setBorder(new EmptyBorder(16, 18, 16, 18));
+            setContentPane(root);
+
+            JPanel card = createCardPanel(new BorderLayout(0, 14), new EmptyBorder(16, 18, 16, 18));
+
+            JPanel form = new JPanel(new GridBagLayout());
+            form.setOpaque(false);
+            GridBagConstraints gbc = new GridBagConstraints();
+            gbc.insets = new Insets(6, 4, 6, 10);
+            gbc.fill = GridBagConstraints.HORIZONTAL;
+
+            addFormRow(form, gbc, 0, createFieldLabel("Doctor's Name:"), createReadOnlyField(doctorRow[0]));
+            addFormRow(form, gbc, 1, createFieldLabel("Doctor's ID:"), createReadOnlyField(doctorRow[1]));
+            addFormRow(form, gbc, 2, createFieldLabel("Doctor's Specialty:"), createReadOnlyField(doctorRow[2]));
+            addFormRow(form, gbc, 3, createFieldLabel("Patient ID:"), createReadOnlyField(doctorRow[3]));
+
+            card.add(form, BorderLayout.CENTER);
+
+            JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+            buttons.setOpaque(false);
+
+            JButton closeBtn = createActionButton("Close", PRIMARY_COLOR, Color.WHITE, PRIMARY_HOVER, PRIMARY_COLOR);
+            closeBtn.addActionListener(ev -> dispose());
+            buttons.add(closeBtn);
+
+            card.add(buttons, BorderLayout.SOUTH);
+            root.add(card, BorderLayout.CENTER);
+
+            getRootPane().setDefaultButton(closeBtn);
+        }
+
+        private JTextField createReadOnlyField(String value) {
+            JTextField field = createInputField();
+            field.setText(value);
+            field.setEditable(false);
+            field.setBackground(new Color(248, 250, 252));
+            return field;
+        }
     }
 
     private class UpdateDoctorDialog extends JDialog {
