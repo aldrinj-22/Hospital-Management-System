@@ -10,9 +10,9 @@ import javax.swing.border.EmptyBorder;
 
 public class Hospitalmanagementmenu extends JFrame implements ActionListener {
 
-    private static final Color BG_COLOR = new Color(241, 245, 249);      // Soft slate background
+    private static final Color BG_COLOR = new Color(241, 245, 249);
     private static final Color CARD_COLOR = Color.WHITE;
-    private static final Color PRIMARY_COLOR = new Color(29, 78, 216);  // Medical blue
+    private static final Color PRIMARY_COLOR = new Color(29, 78, 216);
     private static final Color HOVER_COLOR = new Color(30, 64, 175);
     private static final Color EXIT_BG = new Color(254, 226, 226);
     private static final Color EXIT_TEXT = new Color(185, 28, 28);
@@ -28,13 +28,11 @@ public class Hospitalmanagementmenu extends JFrame implements ActionListener {
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLocationRelativeTo(null);
 
-        // Main container with clean padding
         JPanel rootPanel = new JPanel(new BorderLayout());
         rootPanel.setBackground(BG_COLOR);
         rootPanel.setBorder(new EmptyBorder(24, 28, 24, 28));
         setContentPane(rootPanel);
 
-        // Center card container
         JPanel cardPanel = new JPanel();
         cardPanel.setLayout(new BoxLayout(cardPanel, BoxLayout.Y_AXIS));
         cardPanel.setBackground(CARD_COLOR);
@@ -44,7 +42,6 @@ public class Hospitalmanagementmenu extends JFrame implements ActionListener {
         ));
         rootPanel.add(cardPanel, BorderLayout.CENTER);
 
-        // Title & subtitle centered horizontally
         JLabel title = new JLabel("HOSPITAL MANAGEMENT");
         title.setFont(new Font("Segoe UI", Font.BOLD, 22));
         title.setForeground(TEXT_DARK);
@@ -62,7 +59,6 @@ public class Hospitalmanagementmenu extends JFrame implements ActionListener {
         cardPanel.add(subtitle);
         cardPanel.add(Box.createRigidArea(new Dimension(0, 24)));
 
-        // Uniform buttons
         btnPatients = createMenuButton("Patient Management", PRIMARY_COLOR, Color.WHITE, HOVER_COLOR, PRIMARY_COLOR);
         btnDoctors = createMenuButton("Doctor Management", PRIMARY_COLOR, Color.WHITE, HOVER_COLOR, PRIMARY_COLOR);
         btnAppointments = createMenuButton("Appointment Management", PRIMARY_COLOR, Color.WHITE, HOVER_COLOR, PRIMARY_COLOR);
@@ -83,7 +79,6 @@ public class Hospitalmanagementmenu extends JFrame implements ActionListener {
 
         addMenuButton(cardPanel, btnExit);
 
-        // Action listeners
         btnPatients.addActionListener(this);
         btnDoctors.addActionListener(this);
         btnAppointments.addActionListener(this);
@@ -106,13 +101,11 @@ public class Hospitalmanagementmenu extends JFrame implements ActionListener {
         btn.setOpaque(true);
         btn.setCursor(new Cursor(Cursor.HAND_CURSOR));
 
-        // Equal width and height across all buttons
         Dimension btnSize = new Dimension(280, 44);
         btn.setPreferredSize(btnSize);
         btn.setMinimumSize(btnSize);
         btn.setMaximumSize(btnSize);
 
-        // Center-align button inside BoxLayout and center text inside button
         btn.setAlignmentX(Component.CENTER_ALIGNMENT);
         btn.setHorizontalAlignment(SwingConstants.CENTER);
 
@@ -146,8 +139,8 @@ public class Hospitalmanagementmenu extends JFrame implements ActionListener {
             appointmentWindow.setVisible(true);
 
         } else if (e.getSource() == btnReports) {
-            JOptionPane.showMessageDialog(this,
-                    "Reports are not available yet.");
+            Reports reportsWindow = new Reports();
+            reportsWindow.setVisible(true);
 
         } else if (e.getSource() == btnExit) {
             System.exit(0);
