@@ -273,7 +273,6 @@ public class Patient extends JFrame implements ActionListener {
         header.setPreferredSize(new Dimension(header.getWidth(), 34));
         header.setReorderingAllowed(false);
 
-        // Center-align ID and Age columns; left-align Name and Medical History
         DefaultTableCellRenderer centerRenderer = new DefaultTableCellRenderer();
         centerRenderer.setHorizontalAlignment(SwingConstants.CENTER);
 
@@ -322,6 +321,34 @@ public class Patient extends JFrame implements ActionListener {
             }
         }
         return -1;
+    }
+
+    private void openUpdateDialog(int row) {
+        String oldId = model.getValueAt(row, 0).toString();
+        String currentName = model.getValueAt(row, 1).toString();
+        String currentAge = model.getValueAt(row, 2).toString();
+        String currentHistory = model.getValueAt(row, 3).toString();
+
+        UpdatePatientDialog dialog = new UpdatePatientDialog(this, oldId, currentName, currentAge, currentHistory);
+        dialog.setVisible(true);
+
+        if (!dialog.isSaved()) {
+            return;
+        }
+
+        String updatedId = dialog.getPatientId();
+        String updatedName = dialog.getPatientName();
+        int updatedAge = dialog.getPatientAge();
+        String updatedHistory = dialog.getPatientHistory();
+
+        try {
+            patientRepository.updatePatient(updatedId, updatedName, updatedAge, updatedHistory, oldId);
+            loadPatientsFromDb();
+            clearFields();
+            JOptionPane.showMessageDialog(this, "Patient updated successfully!");
+        } catch (SQLException ex) {
+            JOptionPane.showMessageDialog(this, "Database error: " + ex.getMessage(), "Database Error", JOptionPane.ERROR_MESSAGE);
+        }
     }
 
     @Override
@@ -376,36 +403,7 @@ public class Patient extends JFrame implements ActionListener {
         } else if (e.getSource() == update) {
             int row = table.getSelectedRow();
             if (row != -1) {
-                String patientID = txtId.getText().trim(), patientName = txtName.getText().trim();
-                String patientAge = txtAge.getText().trim(), patientHistory = txtHistory.getText().trim();
-
-                if (patientID.isEmpty() || patientName.isEmpty() || patientAge.isEmpty() || patientHistory.isEmpty()) {
-                    JOptionPane.showMessageDialog(this, "Please fill in all information.", "Input Error", JOptionPane.ERROR_MESSAGE);
-                } else {
-                    try {
-                        int age = Integer.parseInt(patientAge);
-                        String oldId = model.getValueAt(row, 0).toString();
-
-                        if (age <= 0) {
-                            JOptionPane.showMessageDialog(this, "Age must be greater than zero!", "Input Error", JOptionPane.ERROR_MESSAGE);
-                            return;
-                        }
-
-                        if (!patientID.equalsIgnoreCase(oldId) && patientIDs.contains(patientID.toLowerCase())) {
-                            JOptionPane.showMessageDialog(this, "Patient ID already exists!", "Input Error", JOptionPane.ERROR_MESSAGE);
-                            return;
-                        }
-
-                        patientRepository.updatePatient(patientID, patientName, age, patientHistory, oldId);
-                        loadPatientsFromDb();
-                        clearFields();
-                        JOptionPane.showMessageDialog(this, "Patient updated successfully!");
-                    } catch (NumberFormatException ex) {
-                        JOptionPane.showMessageDialog(this, "Age must be a number!", "Input Error", JOptionPane.ERROR_MESSAGE);
-                    } catch (SQLException ex) {
-                        JOptionPane.showMessageDialog(this, "Database error: " + ex.getMessage(), "Database Error", JOptionPane.ERROR_MESSAGE);
-                    }
-                }
+                openUpdateDialog(row);
             } else {
                 JOptionPane.showMessageDialog(this, "Please select a patient to update.", "Input Error", JOptionPane.ERROR_MESSAGE);
             }
@@ -442,5 +440,136 @@ public class Patient extends JFrame implements ActionListener {
         txtAge.setText("");
         txtHistory.setText("");
         table.clearSelection();
+    }
+
+    private class UpdatePatientDialog extends JDialog {
+
+        private final String originalId;
+        private final JTextField dialogIdField;
+        private final JTextField dialogNameField;
+        private final JTextField dialogAgeField;
+        private final JTextField dialogHistoryField;
+
+        private boolean saved = false;
+        private String patientId;
+        private String patientName;
+        private int patientAge;
+        private String patientHistory;
+
+        public UpdatePatientDialog(Frame owner, String id, String name, String age, String history) {
+            super(owner, "Update Patient - " + id, true);
+            this.originalId = id;
+
+            setSize(460, 340);
+            setMinimumSize(new Dimension(420, 320));
+            setLocationRelativeTo(owner);
+            setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
+
+            JPanel root = new JPanel(new BorderLayout(0, 12));
+            root.setBackground(BG_COLOR);
+            root.setBorder(new EmptyBorder(16, 18, 16, 18));
+            setContentPane(root);
+
+            JPanel card = createCardPanel(new BorderLayout(0, 14), new EmptyBorder(16, 18, 16, 18));
+
+            JPanel form = new JPanel(new GridBagLayout());
+            form.setOpaque(false);
+            GridBagConstraints gbc = new GridBagConstraints();
+            gbc.insets = new Insets(6, 4, 6, 10);
+            gbc.fill = GridBagConstraints.HORIZONTAL;
+
+            dialogIdField = createInputField();
+            dialogIdField.setText(id);
+
+            dialogNameField = createInputField();
+            dialogNameField.setText(name);
+
+            dialogAgeField = createInputField();
+            dialogAgeField.setText(age);
+
+            dialogHistoryField = createInputField();
+            dialogHistoryField.setText(history);
+
+            addFormRow(form, gbc, 0, createFieldLabel("Patient ID:"), dialogIdField);
+            addFormRow(form, gbc, 1, createFieldLabel("Name:"), dialogNameField);
+            addFormRow(form, gbc, 2, createFieldLabel("Age:"), dialogAgeField);
+            addFormRow(form, gbc, 3, createFieldLabel("Medical History:"), dialogHistoryField);
+
+            card.add(form, BorderLayout.CENTER);
+
+            JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+            buttons.setOpaque(false);
+
+            JButton cancelBtn = createActionButton("Cancel", NEUTRAL_BG, TEXT_DARK, NEUTRAL_HOVER, NEUTRAL_BG);
+            JButton saveBtn = createActionButton("Save", PRIMARY_COLOR, Color.WHITE, PRIMARY_HOVER, PRIMARY_COLOR);
+
+            cancelBtn.addActionListener(ev -> dispose());
+            saveBtn.addActionListener(ev -> validateAndSave());
+
+            buttons.add(cancelBtn);
+            buttons.add(saveBtn);
+
+            card.add(buttons, BorderLayout.SOUTH);
+            root.add(card, BorderLayout.CENTER);
+
+            getRootPane().setDefaultButton(saveBtn);
+        }
+
+        private void validateAndSave() {
+            String newId = dialogIdField.getText().trim();
+            String newName = dialogNameField.getText().trim();
+            String newAgeText = dialogAgeField.getText().trim();
+            String newHistory = dialogHistoryField.getText().trim();
+
+            if (newId.isEmpty() || newName.isEmpty() || newAgeText.isEmpty() || newHistory.isEmpty()) {
+                JOptionPane.showMessageDialog(this, "Please fill in all information.", "Input Error", JOptionPane.ERROR_MESSAGE);
+                return;
+            }
+
+            int parsedAge;
+            try {
+                parsedAge = Integer.parseInt(newAgeText);
+            } catch (NumberFormatException ex) {
+                JOptionPane.showMessageDialog(this, "Age must be a number!", "Input Error", JOptionPane.ERROR_MESSAGE);
+                return;
+            }
+
+            if (parsedAge <= 0) {
+                JOptionPane.showMessageDialog(this, "Age must be greater than zero!", "Input Error", JOptionPane.ERROR_MESSAGE);
+                return;
+            }
+
+            if (!newId.equalsIgnoreCase(originalId) && patientIDs.contains(newId.toLowerCase())) {
+                JOptionPane.showMessageDialog(this, "Patient ID already exists!", "Input Error", JOptionPane.ERROR_MESSAGE);
+                return;
+            }
+
+            this.patientId = newId;
+            this.patientName = newName;
+            this.patientAge = parsedAge;
+            this.patientHistory = newHistory;
+            this.saved = true;
+            dispose();
+        }
+
+        public boolean isSaved() {
+            return saved;
+        }
+
+        public String getPatientId() {
+            return patientId;
+        }
+
+        public String getPatientName() {
+            return patientName;
+        }
+
+        public int getPatientAge() {
+            return patientAge;
+        }
+
+        public String getPatientHistory() {
+            return patientHistory;
+        }
     }
 }
